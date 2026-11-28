@@ -1,0 +1,36 @@
+import * as bookingService from '../services/bookingService.js';
+
+export async function create(req, res, next) {
+  try {
+    const booking = await bookingService.createBooking(req.user, req.body);
+    res.status(201).json(booking);
+  } catch (err) { next(err); }
+}
+export async function confirm(req, res, next) {
+  try {
+    res.json(await bookingService.confirmBooking(req.params.id));
+  } catch (err) { next(err); }
+}
+
+export async function reject(req, res, next) {
+  try {
+    res.json(await bookingService.rejectBooking(req.params.id));
+  } catch (err) { next(err); }
+}
+
+export async function cancel(req, res, next) {
+  try {
+    res.json(await bookingService.cancelBooking(req.user, req.params.id));
+  } catch (err) { next(err); }
+}
+export async function listMine(req, res, next) {
+  try {
+    res.json(await bookingService.listMyBookings(req.user));
+  } catch (err) { next(err); }
+}
+
+export async function listAll(req, res, next) {
+  try {
+    res.json(await bookingService.listAllBookings(req.query));
+  } catch (err) { next(err); }
+}
