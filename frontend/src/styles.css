@@ -38,11 +38,13 @@ button { cursor: pointer; }
 .account i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); flex-shrink: 0; }
 .account:hover i, .account.active i { background: var(--lamp); border-color: var(--lamp); color: #231800; }
 .profile { margin-top: 20px; } .profile .sec-head { margin: 0; gap: 16px; } .profile h3, .profile p { margin: 0; } .profile form { margin-top: 18px; }
-.foot { background: var(--ink); color: #cfe0d4; padding: 28px clamp(16px, 4vw, 48px); margin-top: 64px; }
-.credit { display: block; width: 150px; height: 150px; margin-inline: auto; }
-.credit text { fill: currentColor; font-size: 15px; font-weight: 700; }
-.credit .credit-mid { fill: var(--lamp); font-family: var(--display); font-size: 36px; font-weight: 800; }
-.credit-spin { transform-origin: 100px 100px; animation: spin 14s linear infinite; }
+.foot { background: var(--ink); color: #cfe0d4; padding: 18px 0; margin-top: 64px; }
+.ticker { direction: ltr; overflow: hidden; }
+.ticker-track { display: flex; width: max-content; animation: ticker 30s linear infinite; }
+.ticker:hover .ticker-track, .ticker:focus-within .ticker-track { animation-play-state: paused; }
+.ticker-half { display: flex; justify-content: space-around; flex-shrink: 0; min-width: 100vw; }
+.ticker a { white-space: nowrap; text-decoration: none; padding: 0 32px; } .ticker a b { color: var(--lamp); }
+@keyframes ticker { from { transform: translateX(-50%); } to { transform: translateX(0); } }
 .tabbar { display: none; }
 .wrap { max-width: 1120px; margin: 0 auto; padding: 48px clamp(16px, 4vw, 32px) 0; } .wrap.narrow { max-width: 720px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }

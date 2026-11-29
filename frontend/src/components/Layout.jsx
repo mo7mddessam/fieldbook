@@ -16,16 +16,21 @@ const UserIcon = () => (
   </svg>
 );
 
-// اسم المطور مكتوب على دايرة بتلف
-const Credit = () => (
-  <svg className="credit" viewBox="0 0 200 200" role="img" aria-label="Designed and developed by Mohamed Essam" direction="ltr">
-    <defs><path id="credit-circle" d="M100 100 m-78 0 a78 78 0 1 1 156 0 a78 78 0 1 1 -156 0" /></defs>
-    <g className="credit-spin">
-      <text><textPath href="#credit-circle" textLength="486" lengthAdjust="spacing">DESIGNED &amp; DEVELOPED BY • MOHAMED ESSAM •</textPath></text>
-    </g>
-    <circle cx="100" cy="100" r="52" fill="none" stroke="currentColor" strokeOpacity=".25" strokeWidth="1.5" />
-    <text className="credit-mid" x="100" y="101" textAnchor="middle" dominantBaseline="middle">ME</text>
-  </svg>
+// شريط متحرك من الشمال لليمين باسم المطور ورقمه
+const Ticker = () => (
+  <div className="ticker">
+    <div className="ticker-track">
+      {[0, 1].map((half) => (
+        <div className="ticker-half" key={half} aria-hidden={half === 1}>
+          {[0, 1, 2, 3].map((i) => (
+            <a key={i} href="https://wa.me/201016690702" target="_blank" rel="noreferrer" tabIndex={half === 0 && i === 0 ? 0 : -1} dir="rtl">
+              تصميم وتطوير: <b><bdi>Mohamed Essam</bdi></b> · <bdi>01016690702</bdi>
+            </a>
+          ))}
+        </div>
+      ))}
+    </div>
+  </div>
 );
 
 export default function Layout() {
@@ -62,7 +67,7 @@ export default function Layout() {
       <main><Outlet /></main>
 
       <footer className="foot">
-        <Credit />
+        <Ticker />
       </footer>
 
       <nav className="tabbar" aria-label="التنقل">
