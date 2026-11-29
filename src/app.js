@@ -13,7 +13,9 @@ app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 app.use('/user', userRoutes);
 app.use('/fields', fieldRoutes);
-
+app.get('/', (req, res) => {
+  res.json({ message: 'Fieldbook API is running' });
+});
 app.use('/bookings', bookingRoutes);
 app.use('/settings', settingRoutes);
 app.use(errorMiddleware);
