@@ -19,7 +19,10 @@ function checkDay(day) {
   const valid = Number.isInteger(day.day_of_week) && day.day_of_week >= 0 && day.day_of_week <= 6;
   if (!valid) throw httpError('day_of_week should be from 0 to 6', 400);
 
-  if (!day.open_time || !day.close_time || day.open_time >= day.close_time) {
+  // القفل ممكن يبقى بعد نص الليل (لحد 6 الصبح)
+  const open = String(day.open_time || '').slice(0, 5);
+  const close = String(day.close_time || '').slice(0, 5);
+  if (!open || !close || open === close || (close < open && close > '06:00')) {
     throw httpError('open_time should be before close_time', 400);
   }
 }

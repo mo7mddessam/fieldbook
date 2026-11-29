@@ -14,7 +14,9 @@ const DURS = [60, 90, 120, 150, 180];
 function freeRanges(avail, date) {
   if (!avail?.is_open) return [];
   const now = cairoParts();
-  const floor = date === now.date ? Math.ceil((now.minutes + 1) / STEP) * STEP : 0;
+  // الوقت دلوقتي محسوب من أول اليوم المختار (لو امبارح بنزوّد 24 ساعة)
+  const nowMin = date === now.date ? now.minutes : date === addDays(now.date, -1) ? now.minutes + 1440 : -1;
+  const floor = nowMin < 0 ? 0 : Math.ceil((nowMin + 1) / STEP) * STEP;
   return avail.free.map((r) => ({ start: Math.max(toMin(r.start), floor), end: toMin(r.end) })).filter((r) => r.end - r.start >= MIN_DUR);
 }
 
@@ -67,7 +69,9 @@ export default function Book() {
 
   const pph = format === '11' ? center?.price_11_per_hour : center?.fields.find((f) => f.type === format)?.price_per_hour;
   const total = pph ? (Number(pph) * effDur) / 60 : 0;
-  const days = Array.from({ length: 14 }, (_, i) => addDays(today(), i));
+  // قبل 6 الصبح بنعرض كمان "الليلة" (سهرة امبارح)
+  const lateNight = cairoParts().minutes < 360;
+  const days = Array.from({ length: lateNight ? 15 : 14 }, (_, i) => addDays(today(), i - (lateNight ? 1 : 0)));
   const captions = center ? { 5: `${money(center.fields.find((f) => f.type === '5')?.price_per_hour)} / ساعة`, 7: `${money(center.fields.find((f) => f.type === '7')?.price_per_hour)} / ساعة` } : {};
 
   const submit = async () => {
@@ -114,7 +118,7 @@ export default function Book() {
             <div className="days">
               {days.map((d) => (
                 <button key={d} className={`day ${d === date ? 'on' : ''}`} onClick={() => setParam('date', d)}>
-                  <small>{d === today() ? 'النهارده' : DAYS[dowOf(d)]}</small><b>{fmtDayShort(d).split(' ')[0]}</b><small>{fmtDayShort(d).split(' ')[1]}</small>
+                  <small>{d === today() ? 'النهارده' : d < today() ? 'الليلة' : DAYS[dowOf(d)]}</small><b>{fmtDayShort(d).split(' ')[0]}</b><small>{fmtDayShort(d).split(' ')[1]}</small>
                 </button>
               ))}
             </div>

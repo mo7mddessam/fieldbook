@@ -4,8 +4,9 @@ import { Field, Spinner, toast } from '../components/ui.jsx';
 import { DAYS, FORMATS, fmtDateISO, fmtTimeISO, fromMin, t12, toMin } from '../utils.js';
 
 const slots = (from, to) => { const l = []; for (let m = from; m <= to; m += 30) l.push(m); return l; };
-const OPEN = slots(0, 23 * 60 + 30), CLOSE = slots(30, 1440);
-const Time = ({ value, onChange, list }) => <select value={value} onChange={(e) => onChange(e.target.value)}>{list.map((m) => <option key={m} value={fromMin(m)}>{t12(m)}</option>)}</select>;
+const OPEN = slots(0, 23 * 60 + 30), CLOSE = slots(30, 1440 + 6 * 60); // القفل لحد 6 الصبح
+// بعد نص الليل بيتحفظ 01:00 مش 25:00
+const Time = ({ value, onChange, list }) => <select value={value} onChange={(e) => onChange(e.target.value)}>{list.map((m) => <option key={m} value={fromMin(m > 1440 ? m - 1440 : m)}>{t12(m)}{m > 1440 ? ' (بعد نص الليل)' : ''}</option>)}</select>;
 
 export default function Settings() {
   const [center, setCenter] = useState(null);

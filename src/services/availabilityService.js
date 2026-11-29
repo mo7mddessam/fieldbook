@@ -3,6 +3,7 @@ import { DateTime } from 'luxon';
 import { Fields, FieldSchedule, FieldClosure, Booking } from '../models/index.js';
 import { refreshBookings } from './bookingService.js';
 import { fieldsForFormat } from './fieldService.js';
+import { atMinutes, openMinutes } from './bookingRules.js';
 
 const ZONE = 'Africa/Cairo';
 
@@ -10,12 +11,6 @@ function httpError(message, status) {
   const err = new Error(message);
   err.status = status;
   return err;
-}
-
-// '24:00' (القفل منتصف الليل) بتتحسب صح لأننا بنضيف الساعات على أول اليوم
-function timeOnDay(day, timeText) {
-  const [hours, minutes] = timeText.split(':').map(Number);
-  return day.startOf('day').plus({ hours, minutes });
 }
 
 function toBusy(start, end, type, openAt, closeAt) {
@@ -45,8 +40,11 @@ async function compute(fieldIds, date) {
 
   await refreshBookings();
 
-  const nextDay = day.startOf('day').plus({ days: 1 });
-  const hhmm = (t) => (t >= nextDay ? '24:00' : t.toFormat('HH:mm'));
+  // اللي بعد نص الليل بيتكتب 24:00 و 25:00 ... عشان يفضل تبع نفس اليوم
+  const hhmm = (t) => {
+    const days = Math.round(t.startOf('day').diff(day.startOf('day'), 'days').days);
+    return `${String(days * 24 + t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}`;
+  };
 
   const closedDay = { date: day.toISODate(), is_open: false, busy: [], free: [] };
 
@@ -55,8 +53,8 @@ async function compute(fieldIds, date) {
   });
   if (schedules.length < fieldIds.length) return closedDay;
 
-  const openAt = DateTime.max(...schedules.map((s) => timeOnDay(day, s.open_time)));
-  const closeAt = DateTime.min(...schedules.map((s) => timeOnDay(day, s.close_time)));
+  const openAt = DateTime.max(...schedules.map((s) => atMinutes(day, openMinutes(s).open)));
+  const closeAt = DateTime.min(...schedules.map((s) => atMinutes(day, openMinutes(s).close)));
   if (openAt >= closeAt) return closedDay;
 
   const range = {

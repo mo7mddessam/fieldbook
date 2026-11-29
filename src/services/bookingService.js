@@ -92,8 +92,6 @@ export async function createBooking(authUser, data) {
   if (!start.isValid || !end.isValid || start >= end) throw httpError('Invalid time', 400);
   if (start < DateTime.now()) throw httpError('Cannot book in the past', 400);
   if (start > DateTime.now().plus({ days: MAX_DAYS_AHEAD })) throw httpError('Cannot book more than 30 days ahead', 400);
-  // مسموح ينتهي عند منتصف الليل بالظبط
-  if (end > start.startOf('day').plus({ days: 1 })) throw httpError('Booking must be within a single day', 400);
 
   for (const field of fields) await checkField(field, start, end);
 

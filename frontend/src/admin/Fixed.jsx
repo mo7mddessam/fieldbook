@@ -3,7 +3,8 @@ import { api } from '../api.js';
 import { Empty, Field, Spinner, toast } from '../components/ui.jsx';
 import { DAYS, FORMATS, durText, fmtDay, fromMin, t12, toMin } from '../utils.js';
 
-const STARTS = Array.from({ length: 47 }, (_, i) => i * 30);
+// من 6 الصبح لحد 5 الفجر (اللي بعد 12 تبع سهرة نفس اليوم)
+const STARTS = Array.from({ length: 47 }, (_, i) => 360 + i * 30);
 const DURS = [60, 90, 120, 150, 180];
 const EMPTY = { player_name: '', player_phone: '', format: '5', day_of_week: '6', start_time: '20:00', duration_minutes: '60' };
 
@@ -64,7 +65,7 @@ export default function Fixed() {
           <div className="filters">
             <label>الملعب<select value={form.format} onChange={set('format')}>{['5', '7', '11'].map((k) => <option key={k} value={k}>{FORMATS[k].name}</option>)}</select></label>
             <label>اليوم<select value={form.day_of_week} onChange={set('day_of_week')}>{DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></label>
-            <label>من الساعة<select value={form.start_time} onChange={set('start_time')}>{STARTS.map((m) => <option key={m} value={fromMin(m)}>{t12(m)}</option>)}</select></label>
+            <label>من الساعة<select value={form.start_time} onChange={set('start_time')}>{STARTS.map((m) => <option key={m} value={fromMin(m)}>{t12(m)}{m >= 1440 ? ' (بعد نص الليل)' : ''}</option>)}</select></label>
             <label>المدة<select value={form.duration_minutes} onChange={set('duration_minutes')}>{DURS.map((d) => <option key={d} value={d}>{durText(d)}</option>)}</select></label>
           </div>
           <button className="btn lamp" style={{ marginTop: 16 }} disabled={busy}>{busy ? 'ثواني...' : 'ثبّت الميعاد'}</button>

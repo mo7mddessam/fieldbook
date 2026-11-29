@@ -5,22 +5,21 @@ import sequelize from '../config/db.js';
 import { Booking, FixedBooking, FieldSchedule } from '../models/index.js';
 import { fieldsForFormat } from './fieldService.js';
 import { getPrice11 } from './settingService.js';
-import { ZONE, ACTIVE, httpError, checkField, splitPrices } from './bookingRules.js';
+import { ZONE, ACTIVE, httpError, checkField, splitPrices, toMinutes, openMinutes, atMinutes } from './bookingRules.js';
 
 // المواعيد الثابتة بتتحجز لقدّام المدة دي (لازم تبقى أكبر من أقصى مدة حجز للاعب)
 export const FIXED_DAYS_AHEAD = 56;
 
-const toMinutes = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
-
 // مواعيد الميعاد الثابت الجاية (من دلوقتي لحد FIXED_DAYS_AHEAD)
 function occurrences(fixed) {
   const now = DateTime.now().setZone(ZONE);
-  const [hour, minute] = fixed.start_time.split(':').map(Number);
+  const minutes = toMinutes(fixed.start_time); // ممكن تبقى 24:30 (بعد نص الليل)
   const list = [];
-  for (let i = 0; i <= FIXED_DAYS_AHEAD; i++) {
+  // بنبدأ من امبارح عشان سهرة امبارح لو لسه مبدأتش
+  for (let i = -1; i <= FIXED_DAYS_AHEAD; i++) {
     const day = now.startOf('day').plus({ days: i });
     if (day.weekday % 7 !== fixed.day_of_week) continue;
-    const start = day.set({ hour, minute });
+    const start = atMinutes(day, minutes);
     if (start <= now) continue;
     list.push({ date: day.toISODate(), start, end: start.plus({ minutes: fixed.duration_minutes }) });
   }
@@ -116,7 +115,8 @@ export async function createFixed(adminId, data) {
   for (const field of fields) {
     const s = await FieldSchedule.findOne({ where: { field_id: field.id, day_of_week: data.day_of_week } });
     if (!s) throw httpError('Field is closed on this day', 400);
-    if (start < toMinutes(s.open_time) || end > toMinutes(s.close_time)) throw httpError('Time is outside working hours', 400);
+    const hours = openMinutes(s);
+    if (start < hours.open || end > hours.close) throw httpError('Time is outside working hours', 400);
   }
 
   const sameDay = await FixedBooking.findAll({ where: { is_active: true, day_of_week: data.day_of_week } });

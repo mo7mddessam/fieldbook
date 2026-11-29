@@ -6,14 +6,15 @@ import { decide } from './shared.jsx';
 
 const PX = 46; // ارتفاع الساعة
 
+// يوم التقويم من 6 الصبح لـ 6 الصبح اللي بعده، عشان السهرة تفضل في يومها
+const DAY_START = 360;
+
 // الجزء اللي بيظهر من عنصر (حجز أو إغلاق) في يوم معين، بالدقايق
 function segment(item, day) {
-  const sd = cairoDate(item.start_at), ed = cairoDate(item.end_at);
-  if (day < sd || day > ed) return null;
-  const s = day === sd ? cairoMinutes(item.start_at) : 0;
-  const e = day === ed ? cairoMinutes(item.end_at) : 1440;
-  const end = e === 0 && day === ed ? 0 : e || 1440;
-  return end > s ? [s, end] : null;
+  const from = (iso) => Math.round((new Date(cairoDate(iso)) - new Date(day)) / 864e5) * 1440 + cairoMinutes(iso);
+  const s = Math.max(from(item.start_at), DAY_START);
+  const e = Math.min(from(item.end_at), DAY_START + 1440);
+  return e > s ? [s, e] : null;
 }
 
 export default function Calendar() {
@@ -23,7 +24,7 @@ export default function Calendar() {
 
   const load = useCallback(async () => {
     try {
-      const [bookings, center] = await Promise.all([api(`/bookings?from=${week}&to=${addDays(week, 7)}`), api('/fields/center')]);
+      const [bookings, center] = await Promise.all([api(`/bookings?from=${week}&to=${addDays(week, 8)}`), api('/fields/center')]);
       const closures = (await Promise.all(center.fields.map((f) => api(`/fields/${f.id}/closures`).then((l) => l.map((c) => ({ ...c, kind: 'closure', format: f.type })))))).flat();
       setItems([...bookings.filter((b) => ['pending', 'confirmed'].includes(b.status)).map((b) => ({ ...b, kind: 'booking' })), ...closures]);
       setPicked(null);
