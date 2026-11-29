@@ -17,6 +17,8 @@ const Booking = sequelize.define('Booking', {
   expires_at: { type: DataTypes.DATE },
   // حجز الـ 11 بيتسجل كصفين (خماسي + سباعي) بنفس الـ group_id
   group_id: { type: DataTypes.UUID, allowNull: true },
+  // لو الصف ده تابع لميعاد ثابت
+  fixed_id: { type: DataTypes.INTEGER, allowNull: true },
 }, { tableName: 'bookings' });
 
 export default Booking;

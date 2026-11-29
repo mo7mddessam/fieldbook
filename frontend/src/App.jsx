@@ -11,6 +11,7 @@ import Overview from './admin/Overview.jsx';
 import Bookings from './admin/Bookings.jsx';
 import Calendar from './admin/Calendar.jsx';
 import Settings from './admin/Settings.jsx';
+import Fixed from './admin/Fixed.jsx';
 
 function Guard({ role, children }) {
   const { user, ready } = useAuth();
@@ -37,6 +38,7 @@ export default function App() {
           <Route index element={<Overview />} />
           <Route path="bookings" element={<Bookings />} />
           <Route path="calendar" element={<Calendar />} />
+          <Route path="fixed" element={<Fixed />} />
           <Route path="settings" element={<Settings />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

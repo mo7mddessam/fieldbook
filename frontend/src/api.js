@@ -22,6 +22,11 @@ const EXACT = {
   'Invalid or expired token': 'الجلسة انتهت، سجّل دخول تاني',
   'Cannot cancel a booking that already started': 'مينفعش تلغي حجز بدأ فعلاً',
   'Telegram is not configured': 'ربط تليجرام مش متفعّل لسه',
+  'Another fixed booking uses this time': 'فيه ميعاد ثابت تاني في نفس الوقت',
+  'Fixed bookings are managed by the admin': 'الميعاد الثابت بيتعدّل من الإدارة',
+  'Cannot book more than 30 days ahead': 'مينفعش تحجز لأكتر من 30 يوم لقدّام',
+  'Fixed booking not found': 'الميعاد الثابت مش موجود',
+  'This day is not part of the fixed booking': 'اليوم ده مش متاح في الميعاد الثابت',
   'Forbidden': 'مش مسموحلك بالعملية دي',
 };
 const PATTERNS = [

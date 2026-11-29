@@ -39,7 +39,7 @@ export default function Bookings() {
               {list.map((b) => (
                 <tr key={b.id}>
                   <td className="mono">{b.id}</td>
-                  <td><b>{b.player_name}</b><a className="phone" href={waLink(b.player_phone)} target="_blank" rel="noreferrer">{b.player_phone}</a></td>
+                  <td><b>{b.player_name}</b>{b.fixed_id && <span className="sub">ميعاد ثابت</span>}<a className="phone" href={waLink(b.player_phone)} target="_blank" rel="noreferrer">{b.player_phone}</a></td>
                   <td>{FORMATS[b.format]?.name}</td>
                   <td>{fmtDateISO(b.start_at)}<span className="sub">{fmtTimeISO(b.start_at)} - {fmtTimeISO(b.end_at)} ({durText((new Date(b.end_at) - new Date(b.start_at)) / 60000)})</span></td>
                   <td>{money(b.total_price)}</td>

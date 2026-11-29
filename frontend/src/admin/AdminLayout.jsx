@@ -6,6 +6,7 @@ const ITEMS = [
   ['/admin', 'نظرة عامة', true],
   ['/admin/bookings', 'الحجوزات'],
   ['/admin/calendar', 'التقويم'],
+  ['/admin/fixed', 'المواعيد الثابتة'],
   ['/admin/settings', 'الإعدادات'],
 ];
 

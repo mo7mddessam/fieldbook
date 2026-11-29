@@ -2,20 +2,17 @@ import { randomUUID } from 'crypto';
 import { Op } from 'sequelize';
 import { DateTime } from 'luxon';
 import sequelize from '../config/db.js';
-import { Fields, FieldSchedule, FieldClosure, Booking, User } from '../models/index.js';
+import { Fields, Booking, User } from '../models/index.js';
 import { getHoldMinutes, getPrice11 } from './settingService.js';
 import { fieldsForFormat } from './fieldService.js';
 import { notifyAdmins, sendToUser } from './notifier.js';
+import { syncFixedBookings } from './fixedService.js';
+import { ZONE, ACTIVE, httpError, checkField, splitPrices } from './bookingRules.js';
 
-const ZONE = 'Africa/Cairo';
-const ACTIVE = ['pending', 'confirmed'];
+// أقصى مدة اللاعب يحجز فيها لقدّام
+const MAX_DAYS_AHEAD = 30;
 const FORMAT_NAME = { 5: 'خماسي', 7: 'سباعي', 11: 'ملعب 11 (الملعب كامل)' };
 
-function httpError(message, status) {
-  const err = new Error(message);
-  err.status = status;
-  return err;
-}
 
 const fmt = (date, pattern) => DateTime.fromJSDate(date, { zone: ZONE }).setLocale('en').toFormat(pattern);
 const when = (b) => `${fmt(b.start_at, 'dd/MM')} من ${fmt(b.start_at, 'HH:mm')} إلى ${fmt(b.end_at, 'HH:mm')}`;
@@ -25,6 +22,12 @@ export async function expireOldBookings() {
     { status: 'expired' },
     { where: { status: 'pending', expires_at: { [Op.lt]: new Date() } } }
   );
+}
+
+// بينضّف الحجوزات المنتهية وبعدين يكمّل المواعيد الثابتة
+export async function refreshBookings() {
+  await expireOldBookings();
+  await syncFixedBookings();
 }
 
 // ===== شكل الحجز اللي بيرجع للفرونت: حجز الـ 11 (صفين) بيتعرض كحجز واحد =====
@@ -44,6 +47,7 @@ async function present(rows) {
     return {
       id: Math.min(...list.map((r) => r.id)),
       group_id: first.group_id,
+      fixed_id: first.fixed_id,
       format: list.length > 1 ? '11' : typeOf[first.field_id] || null,
       player_name: first.player_name,
       player_phone: first.player_phone,
@@ -70,46 +74,12 @@ async function setStatus(rows, status) {
   rows.forEach((r) => { r.status = status; });
 }
 
-// ===== فحوصات الملعب =====
-async function checkField(field, start, end) {
-  const schedule = await FieldSchedule.findOne({
-    where: { field_id: field.id, day_of_week: start.weekday % 7 },
-  });
-  if (!schedule) throw httpError('Field is closed on this day', 400);
-
-  const [oh, om] = schedule.open_time.split(':').map(Number);
-  const [ch, cm] = schedule.close_time.split(':').map(Number);
-  const openAt = start.startOf('day').plus({ hours: oh, minutes: om });
-  const closeAt = start.startOf('day').plus({ hours: ch, minutes: cm });
-  if (start < openAt || end > closeAt) throw httpError('Time is outside working hours', 400);
-
-  const closure = await FieldClosure.findOne({
-    where: {
-      field_id: field.id,
-      start_at: { [Op.lt]: end.toJSDate() },
-      end_at: { [Op.gt]: start.toJSDate() },
-    },
-  });
-  if (closure) throw httpError('Field is closed at this time', 400);
-}
-
 function toTime(value) {
   return value instanceof Date ? DateTime.fromJSDate(value, { zone: ZONE }) : DateTime.fromISO(String(value), { zone: ZONE });
 }
 
-// سعر كل صف: الخماسي والسباعي بسعرهم، والـ 11 بسعر خاص (لو الأدمن حدده) موزّع على الصفين
-function splitPrices(fields, hours, price11) {
-  const base = fields.map((f) => Number(f.price_per_hour) * hours);
-  if (fields.length === 1 || price11 === null) return base;
-
-  const total = price11 * hours;
-  const sum = base.reduce((a, b) => a + b, 0);
-  const first = Math.round((sum > 0 ? total * (base[0] / sum) : total / 2) * 100) / 100;
-  return [first, Math.round((total - first) * 100) / 100];
-}
-
 export async function createBooking(authUser, data) {
-  await expireOldBookings();
+  await refreshBookings();
 
   // التوكن فيه id و role بس، فبنجيب الاسم والموبايل من الداتابيز
   const player = await User.findByPk(authUser.id);
@@ -121,6 +91,7 @@ export async function createBooking(authUser, data) {
   const end = toTime(data.end_at);
   if (!start.isValid || !end.isValid || start >= end) throw httpError('Invalid time', 400);
   if (start < DateTime.now()) throw httpError('Cannot book in the past', 400);
+  if (start > DateTime.now().plus({ days: MAX_DAYS_AHEAD })) throw httpError('Cannot book more than 30 days ahead', 400);
   // مسموح ينتهي عند منتصف الليل بالظبط
   if (end > start.startOf('day').plus({ days: 1 })) throw httpError('Booking must be within a single day', 400);
 
@@ -207,6 +178,7 @@ export async function rejectBooking(id) {
 
 export async function cancelBooking(user, id) {
   const rows = await rowsOf(id);
+  if (rows[0].fixed_id) throw httpError('Fixed bookings are managed by the admin', 400);
   if (rows[0].user_id !== user.id) throw httpError('Booking not found', 404);
   if (!ACTIVE.includes(rows[0].status)) throw httpError(`Cannot cancel a ${rows[0].status} booking`, 400);
   if (rows[0].start_at < new Date()) throw httpError('Cannot cancel a booking that already started', 400);
@@ -220,13 +192,18 @@ export async function cancelBooking(user, id) {
 }
 
 export async function listMyBookings(user) {
-  await expireOldBookings();
-  const rows = await Booking.findAll({ where: { user_id: user.id }, order: [['start_at', 'DESC'], ['id', 'ASC']] });
+  await refreshBookings();
+  const me = await User.findByPk(user.id);
+  // الحجوزات العادية بتاعتي + المواعيد الثابتة المسجلة على رقمي
+  const rows = await Booking.findAll({
+    where: { [Op.or]: [{ user_id: user.id, fixed_id: null }, { player_phone: me?.phone ?? '', fixed_id: { [Op.ne]: null } }] },
+    order: [['start_at', 'DESC'], ['id', 'ASC']],
+  });
   return present(rows);
 }
 
 export async function listAllBookings(query) {
-  await expireOldBookings();
+  await refreshBookings();
 
   const where = {};
   if (query.status) where.status = query.status;
@@ -241,7 +218,7 @@ export async function listAllBookings(query) {
 
 // ===== إحصائيات الداشبورد =====
 export async function getStats() {
-  await expireOldBookings();
+  await refreshBookings();
 
   const now = DateTime.now().setZone(ZONE).setLocale('en');
   const today = now.startOf('day');
@@ -261,7 +238,8 @@ export async function getStats() {
     days.push({ date: d.toISODate(), bookings: list.length, revenue: sum(list) });
   }
 
-  const month = confirmed.filter((b) => at(b) >= monthStart);
+  const monthEnd = monthStart.plus({ months: 1 });
+  const month = confirmed.filter((b) => at(b) >= monthStart && at(b) < monthEnd);
   const pendingCount = await Booking.count({ where: { status: 'pending' }, distinct: true, col: 'group_id' });
   const pendingSingles = await Booking.count({ where: { status: 'pending', group_id: null } });
 

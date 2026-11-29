@@ -67,7 +67,8 @@ export default function Me() {
         <Badge status={b.status} />
         <b>{money(b.total_price)}</b>
         {b.status === 'pending' && <small className="muted">يتلغي تلقائي بعد <Countdown to={b.expires_at} /></small>}
-        {canCancel && <button className="btn ghost sm" onClick={() => cancel(b)}>إلغاء</button>}
+        {b.fixed_id && <small className="muted">ميعاد ثابت، للتعديل كلّم الإدارة</small>}
+        {canCancel && !b.fixed_id && <button className="btn ghost sm" onClick={() => cancel(b)}>إلغاء</button>}
       </div>
     </article>
   );

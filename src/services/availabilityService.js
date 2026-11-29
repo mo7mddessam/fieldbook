@@ -1,7 +1,7 @@
 import { Op } from 'sequelize';
 import { DateTime } from 'luxon';
 import { Fields, FieldSchedule, FieldClosure, Booking } from '../models/index.js';
-import { expireOldBookings } from './bookingService.js';
+import { refreshBookings } from './bookingService.js';
 import { fieldsForFormat } from './fieldService.js';
 
 const ZONE = 'Africa/Cairo';
@@ -43,7 +43,7 @@ async function compute(fieldIds, date) {
   const day = DateTime.fromISO(String(date), { zone: ZONE });
   if (!day.isValid) throw httpError('FORMAT OF THE DATE SHOULD BE YYYY-MM-DD', 400);
 
-  await expireOldBookings();
+  await refreshBookings();
 
   const nextDay = day.startOf('day').plus({ days: 1 });
   const hhmm = (t) => (t >= nextDay ? '24:00' : t.toFormat('HH:mm'));
