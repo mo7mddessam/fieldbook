@@ -1,4 +1,5 @@
 import express from 'express';
+import cors from 'cors';
 import userRoutes from './routes/userroutes.js';
 import fieldRoutes from './routes/fieldRoutes.js';
 import { errorMiddleware } from './middleware/errorMiddleware.js';
@@ -6,7 +7,9 @@ import settingRoutes from './routes/settingRoutes.js';
 import bookingRoutes from './routes/bookingRoutes.js';
 
 const app = express();
+app.use(cors({ origin: process.env.CORS_ORIGIN || true }));
 app.use(express.json());
+app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 app.use('/user', userRoutes);
 app.use('/fields', fieldRoutes);

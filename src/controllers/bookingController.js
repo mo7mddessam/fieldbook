@@ -34,3 +34,9 @@ export async function listAll(req, res, next) {
     res.json(await bookingService.listAllBookings(req.query));
   } catch (err) { next(err); }
 }
+
+export async function stats(req, res, next) {
+  try {
+    res.json(await bookingService.getStats());
+  } catch (err) { next(err); }
+}

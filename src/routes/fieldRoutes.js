@@ -1,12 +1,16 @@
 import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth.js';
 import { authorizeAdmin } from '../middleware/authorizeAdmin.js';
-import { list, getOne, create, update, remove } from '../controllers/fieldController.js';
+import { list, getOne, create, update, remove, center } from '../controllers/fieldController.js';
 import { getSchedule, setSchedule, listClosures, createClosure, deleteClosure } from '../controllers/scheduleController.js';
-import { availability } from '../controllers/availabilityController.js';
+import { availability, availabilityByFormat } from '../controllers/availabilityController.js';
+import { validate } from '../validation/validate.js';
+import { availabilityQuery } from '../validation/booking.js';
 
 const router = Router();
 
+router.get('/center', center);
+router.get('/availability', validate({ query: availabilityQuery }), availabilityByFormat);
 router.get('/:id/availability', availability);
 router.get('/', list);
 router.get('/:id', getOne);

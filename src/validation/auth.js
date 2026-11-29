@@ -18,3 +18,16 @@ export const loginBody = z.object({
   phone,
   password: z.string().min(1, 'Password is required'),
 });
+
+export const forgotBody = z.object({ phone });
+
+export const resetBody = z.object({
+  phone,
+  code: z.string().trim().regex(/^\d{6}$/, 'Code must be 6 digits'),
+  new_password: newPassword,
+});
+
+export const updateMeBody = z.object({
+  name: name.optional(),
+  password: newPassword.optional(),
+});

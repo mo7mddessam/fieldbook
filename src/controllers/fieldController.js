@@ -31,3 +31,9 @@ export async function remove(req, res, next) {
     res.status(204).end();
   } catch (err) { next(err); }
 }
+
+export async function center(req, res, next) {
+  try {
+    res.json(await fieldService.getCenter());
+  } catch (err) { next(err); }
+}

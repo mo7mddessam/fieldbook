@@ -1,4 +1,5 @@
 import { Fields } from '../models/index.js';
+import { getHoldMinutes, getPrice11 } from './settingService.js';
 
 function httpError(message, status) {
   const err = new Error(message);
@@ -36,4 +37,30 @@ export async function deactivateField(id) {
   field.is_active = false;
   await field.save();
   return field;
+}
+
+// الملعب الكبير = ملعب خماسي (type '5') + ملعب سباعي (type '7')
+// الـ 11 بياخد الاتنين مع بعض
+export async function fieldsForFormat(format) {
+  const types = format === '11' ? ['5', '7'] : [String(format)];
+  const fields = await Fields.findAll({ where: { type: types, is_active: true }, order: [['type', 'ASC']] });
+  if (fields.length !== types.length) throw httpError('This format is not available right now', 404);
+  return fields;
+}
+
+// بيانات المركز للصفحة العامة: الملعبين والأسعار (بما فيها سعر الـ 11)
+export async function getCenter() {
+  const fields = await Fields.findAll({
+    where: { type: ['5', '7'], is_active: true },
+    attributes: ['id', 'name', 'type', 'description', 'price_per_hour'],
+    order: [['type', 'ASC']],
+  });
+  const sum = fields.reduce((s, f) => s + Number(f.price_per_hour), 0);
+  const custom = await getPrice11();
+  return {
+    fields,
+    price_11_per_hour: custom ?? sum,
+    price_11_is_custom: custom !== null,
+    hold_minutes: await getHoldMinutes(),
+  };
 }

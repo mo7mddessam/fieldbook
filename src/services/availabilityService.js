@@ -2,6 +2,7 @@ import { Op } from 'sequelize';
 import { DateTime } from 'luxon';
 import { Fields, FieldSchedule, FieldClosure, Booking } from '../models/index.js';
 import { expireOldBookings } from './bookingService.js';
+import { fieldsForFormat } from './fieldService.js';
 
 const ZONE = 'Africa/Cairo';
 
@@ -11,19 +12,17 @@ function httpError(message, status) {
   return err;
 }
 
-
+// '24:00' (القفل منتصف الليل) بتتحسب صح لأننا بنضيف الساعات على أول اليوم
 function timeOnDay(day, timeText) {
-  const [hour, minute] = timeText.split(':').map(Number);
-  return day.set({ hour, minute, second: 0, millisecond: 0 });
+  const [hours, minutes] = timeText.split(':').map(Number);
+  return day.startOf('day').plus({ hours, minutes });
 }
-
 
 function toBusy(start, end, type, openAt, closeAt) {
   const s = DateTime.max(DateTime.fromJSDate(start, { zone: ZONE }), openAt);
   const e = DateTime.min(DateTime.fromJSDate(end, { zone: ZONE }), closeAt);
   return { start: s, end: e, type };
 }
-
 
 function calcFree(busy, openAt, closeAt) {
   const free = [];
@@ -33,75 +32,63 @@ function calcFree(busy, openAt, closeAt) {
     if (b.end > cursor) cursor = b.end;
   }
   if (cursor < closeAt) free.push({ start: cursor, end: closeAt });
-
   return free;
 }
 
-function formatFree(list) {
-  return list.map((x) => ({
-    start: x.start.toFormat('HH:mm'),
-    end: x.end.toFormat('HH:mm'),
-  }));
-}
+const formatFree = (list, hhmm) => list.map((x) => ({ start: hhmm(x.start), end: hhmm(x.end) }));
+const formatBusy = (list, hhmm) => list.map((x) => ({ start: hhmm(x.start), end: hhmm(x.end), type: x.type }));
 
-function formatBusy(list) {
-  return list.map((x) => ({
-    start: x.start.toFormat('HH:mm'),
-    end: x.end.toFormat('HH:mm'),
-    type: x.type,
-  }));
-}
-
-export async function getAvailability(fieldId, date) {
+// الحساب الأساسي: بيشتغل على ملعب واحد أو أكتر (الـ 11 = الاتنين مع بعض)
+async function compute(fieldIds, date) {
   const day = DateTime.fromISO(String(date), { zone: ZONE });
   if (!day.isValid) throw httpError('FORMAT OF THE DATE SHOULD BE YYYY-MM-DD', 400);
 
-  const field = await Fields.findByPk(fieldId);
-  if (!field) throw httpError('FIELD DOESNOT EXIST', 404);
-
   await expireOldBookings();
 
-  const dayOfWeek = day.weekday % 7;
-  const schedule = await FieldSchedule.findOne({
-    where: { field_id: fieldId, day_of_week: dayOfWeek },
-  });
-  if (!schedule) {
-    return { date: day.toISODate(), is_open: false, busy: [], free: [] };
-  }
+  const nextDay = day.startOf('day').plus({ days: 1 });
+  const hhmm = (t) => (t >= nextDay ? '24:00' : t.toFormat('HH:mm'));
 
-  const openAt = timeOnDay(day, schedule.open_time);
-  const closeAt = timeOnDay(day, schedule.close_time);
+  const closedDay = { date: day.toISODate(), is_open: false, busy: [], free: [] };
 
-  const overlap = { [Op.lt]: closeAt.toJSDate() };
-  const bookings = await Booking.findAll({
-    where: {
-      field_id: fieldId,
-      status: ['pending', 'confirmed'],
-      start_at: overlap,
-      end_at: { [Op.gt]: openAt.toJSDate() },
-    },
+  const schedules = await FieldSchedule.findAll({
+    where: { field_id: fieldIds, day_of_week: day.weekday % 7 },
   });
-  const closures = await FieldClosure.findAll({
-    where: {
-      field_id: fieldId,
-      start_at: overlap,
-      end_at: { [Op.gt]: openAt.toJSDate() },
-    },
-  });
+  if (schedules.length < fieldIds.length) return closedDay;
+
+  const openAt = DateTime.max(...schedules.map((s) => timeOnDay(day, s.open_time)));
+  const closeAt = DateTime.min(...schedules.map((s) => timeOnDay(day, s.close_time)));
+  if (openAt >= closeAt) return closedDay;
+
+  const range = {
+    field_id: fieldIds,
+    start_at: { [Op.lt]: closeAt.toJSDate() },
+    end_at: { [Op.gt]: openAt.toJSDate() },
+  };
+  const bookings = await Booking.findAll({ where: { ...range, status: ['pending', 'confirmed'] } });
+  const closures = await FieldClosure.findAll({ where: range });
 
   const busy = [
     ...bookings.map((b) => toBusy(b.start_at, b.end_at, 'booked', openAt, closeAt)),
     ...closures.map((c) => toBusy(c.start_at, c.end_at, 'closed', openAt, closeAt)),
   ].sort((a, b) => a.start - b.start);
 
-  const free = calcFree(busy, openAt, closeAt);
-
   return {
     date: day.toISODate(),
     is_open: true,
-    open_time: openAt.toFormat('HH:mm'),
-    close_time: closeAt.toFormat('HH:mm'),
-    busy: formatBusy(busy),
-    free: formatFree(free),
-  }
-};
+    open_time: hhmm(openAt),
+    close_time: hhmm(closeAt),
+    busy: formatBusy(busy, hhmm),
+    free: formatFree(calcFree(busy, openAt, closeAt), hhmm),
+  };
+}
+
+export async function getAvailability(fieldId, date) {
+  const field = await Fields.findByPk(fieldId);
+  if (!field) throw httpError('FIELD DOESNOT EXIST', 404);
+  return compute([field.id], date);
+}
+
+export async function getAvailabilityByFormat(format, date) {
+  const fields = await fieldsForFormat(format);
+  return { format, ...(await compute(fields.map((f) => f.id), date)) };
+}

@@ -1,5 +1,7 @@
 import { getSetting, setSetting } from '../services/settingService.js';
 
+const ALLOWED = ['hold_minutes', 'price_11_per_hour'];
+
 export async function getOne(req, res, next) {
   try {
     const value = await getSetting(req.params.key);
@@ -12,11 +14,16 @@ export async function update(req, res, next) {
     const { key } = req.params;
     const { value } = req.body;
 
-    if (key !== 'hold_minutes') {
-      return res.status(400).json({ message: 'Unknown set' });
+    if (!ALLOWED.includes(key)) return res.status(400).json({ message: 'Unknown setting' });
+
+    const isEmpty = value === '' || value === null;
+    if (key === 'price_11_per_hour' && isEmpty) {
+      await setSetting(key, '');
+      return res.json({ key, value: '' });
     }
-    if (!Number.isInteger(Number(value)) || Number(value) < 1) {
-      return res.status(400).json({ message: 'Must be more than zero bro' });
+    const min = key === 'hold_minutes' ? 1 : 0;
+    if (!Number.isInteger(Number(value)) || Number(value) < min || isEmpty) {
+      return res.status(400).json({ message: 'Value must be a whole number' + (min ? ' greater than zero' : '') });
     }
 
     await setSetting(key, value);

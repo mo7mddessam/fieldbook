@@ -1,4 +1,8 @@
+import { DateTime } from 'luxon';
 import { Fields, FieldSchedule, FieldClosure } from '../models/index.js';
+
+// أي تاريخ من غير توقيت بيتفهم بتوقيت القاهرة
+const cairo = (v) => DateTime.fromISO(String(v), { zone: 'Africa/Cairo' }).toJSDate();
 
 function httpError(message, status) {
   const err = new Error(message);
@@ -42,8 +46,8 @@ export async function getSchedule(fieldId) {
 export async function createClosure(fieldId, data) {
   await checkFieldExists(fieldId);
 
-  const start = new Date(data.start_at);
-  const end = new Date(data.end_at);
+  const start = cairo(data.start_at);
+  const end = cairo(data.end_at);
   checkClosureDates(start, end);
 
   return FieldClosure.create({ field_id: fieldId, start_at: start, end_at: end, reason: data.reason });

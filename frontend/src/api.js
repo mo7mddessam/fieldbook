@@ -1,0 +1,60 @@
+const BASE = import.meta.env.VITE_API_URL || '/api';
+const KEY = 'dababa_token';
+
+export const getToken = () => localStorage.getItem(KEY);
+export const setToken = (t) => (t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY));
+
+// رسائل الباك إند (إنجليزي) بتتحول لعربي هنا
+const EXACT = {
+  'Invalid phone or password': 'رقم الموبايل أو الباسورد غلط',
+  'Phone already used': 'الرقم ده مسجّل قبل كده، جرّب تسجّل دخول',
+  'This time slot is already booked': 'الميعاد ده اتحجز لتوّه، اختار وقت تاني',
+  'Field is closed on this day': 'المركز مقفول في اليوم ده',
+  'Time is outside working hours': 'الوقت ده خارج مواعيد الشغل',
+  'Field is closed at this time': 'المركز مقفول في الوقت ده (صيانة أو إغلاق)',
+  'Cannot book in the past': 'مينفعش تحجز في وقت عدّى',
+  'Booking must be within a single day': 'الحجز لازم يكون في يوم واحد',
+  'This format is not available right now': 'النوع ده مش متاح دلوقتي',
+  'Invalid or expired code': 'الكود غلط أو انتهت صلاحيته',
+  'Too many attempts, request a new code': 'محاولات كتير، اطلب كود جديد',
+  'Authorization token is required': 'سجّل دخول الأول',
+  'Token is required': 'سجّل دخول الأول',
+  'Invalid or expired token': 'الجلسة انتهت، سجّل دخول تاني',
+  'Cannot cancel a booking that already started': 'مينفعش تلغي حجز بدأ فعلاً',
+  'Telegram is not configured': 'ربط تليجرام مش متفعّل لسه',
+  'Forbidden': 'مش مسموحلك بالعملية دي',
+};
+const PATTERNS = [
+  [/Phone number is not valid/i, 'رقم الموبايل غير صحيح، اكتبه زي 01012345678'],
+  [/Password must be at least/i, 'الباسورد لازم يكون 6 حروف على الأقل'],
+  [/Password is longer/i, 'الباسورد طويل أوي'],
+  [/Name must be at least/i, 'الاسم لازم يكون حرفين على الأقل'],
+  [/Code must be 6 digits/i, 'الكود 6 أرقام'],
+  [/Cannot (confirm|reject|cancel) a/i, 'الحجز ده حالته اتغيرت، حدّث الصفحة'],
+  [/Booking not found/i, 'الحجز مش موجود'],
+  [/closed/i, 'المركز مقفول في الوقت ده'],
+];
+export function arabicError(message) {
+  if (!message) return 'حصل خطأ، حاول تاني';
+  if (EXACT[message]) return EXACT[message];
+  for (const [re, ar] of PATTERNS) if (re.test(message)) return ar;
+  return /[\u0600-\u06FF]/.test(message) ? message : 'حصل خطأ، حاول تاني';
+}
+
+export async function api(path, { method = 'GET', body } = {}) {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+  let res;
+  try {
+    res = await fetch(`${BASE}${path}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+  } catch {
+    throw Object.assign(new Error('مفيش اتصال بالسيرفر، اتأكد إنه شغال'), { status: 0 });
+  }
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(arabicError(data.message)), { status: res.status });
+  return data;
+}
