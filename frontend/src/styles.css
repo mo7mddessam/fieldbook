@@ -33,7 +33,11 @@ button { cursor: pointer; }
 .topnav { display: flex; gap: 4px; margin-inline-end: auto; }
 .topnav a { padding: 6px 14px; border-radius: 10px; text-decoration: none; opacity: .75; }
 .topnav a:hover, .topnav a.active { opacity: 1; background: rgba(255,255,255,.09); }
-.topact { display: flex; align-items: center; gap: 10px; } .who { text-decoration: none; opacity: .8; }
+.topact { display: flex; align-items: center; gap: 10px; } .who { opacity: .8; }
+.account { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.account i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); flex-shrink: 0; }
+.account:hover i, .account.active i { background: var(--lamp); border-color: var(--lamp); color: #231800; }
+.profile { margin-top: 20px; } .profile .sec-head { margin: 0; gap: 16px; } .profile h3, .profile p { margin: 0; } .profile form { margin-top: 18px; }
 .foot { background: var(--ink); color: #cfe0d4; padding: 28px clamp(16px, 4vw, 48px); margin-top: 64px; }
 .foot-in { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; align-items: center; } .foot .muted { color: #8fa597; }
 .tabbar { display: none; }

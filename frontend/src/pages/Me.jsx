@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import { Badge, Countdown, Empty, Spinner, toast } from '../components/ui.jsx';
+import { Badge, Countdown, Empty, Field, Spinner, toast } from '../components/ui.jsx';
 import { FORMATS, durText, fmtDateISO, fmtTimeISO, money } from '../utils.js';
 
 function TelegramCard() {
@@ -36,6 +36,50 @@ function TelegramCard() {
         <p className="muted">{user.telegram_linked ? 'هتوصلك إشعارات الحجز، ومنه بتسترجع الباسورد لو نسيته.' : 'عشان يوصلك تأكيد الحجز، وتقدر تسترجع الباسورد لو نسيته.'}</p>
       </div>
       {!user.telegram_linked && <button className="btn lamp" onClick={link} disabled={waiting}>{waiting ? 'في انتظار الربط...' : 'اربط دلوقتي'}</button>}
+    </div>
+  );
+}
+
+function ProfileCard() {
+  const { user, refresh } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ name: '', current_password: '', password: '' });
+  const [busy, setBusy] = useState(false);
+
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const start = () => { setForm({ name: user.name, current_password: '', password: '' }); setOpen(true); };
+
+  const save = async (e) => {
+    e.preventDefault();
+    const body = { name: form.name.trim() };
+    if (form.password) Object.assign(body, { password: form.password, current_password: form.current_password });
+    setBusy(true);
+    try {
+      await api('/user/me', { method: 'PATCH', body });
+      await refresh();
+      toast('تم حفظ بياناتك');
+      setOpen(false);
+    } catch (err) { toast(err.message, 'err'); } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="panel profile">
+      <div className="sec-head">
+        <div><h3>بياناتي</h3><p className="muted">{user.name} · {user.phone}</p></div>
+        {!open && <button className="btn lamp sm" onClick={start}>تعديل</button>}
+      </div>
+      {open && (
+        <form onSubmit={save}>
+          <Field label="الاسم"><input value={form.name} onChange={set('name')} required minLength={2} maxLength={100} /></Field>
+          <Field label="رقم الموبايل" hint="الرقم مينفعش يتغير، كلّم الإدارة لو محتاج"><input value={user.phone} disabled /></Field>
+          <Field label="باسورد جديد" hint="سيبه فاضي لو مش عايز تغيره"><input type="password" value={form.password} onChange={set('password')} minLength={6} maxLength={72} autoComplete="new-password" /></Field>
+          {form.password && <Field label="الباسورد الحالي"><input type="password" value={form.current_password} onChange={set('current_password')} required autoComplete="current-password" /></Field>}
+          <div className="acts">
+            <button className="btn lamp" disabled={busy}>{busy ? 'ثواني...' : 'حفظ'}</button>
+            <button type="button" className="btn ghost" onClick={() => setOpen(false)}>إلغاء</button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }
@@ -76,6 +120,7 @@ export default function Me() {
   return (
     <section className="wrap narrow">
       <h1>أهلاً يا {user.name}</h1>
+      <ProfileCard />
       <TelegramCard />
       <div className="sec-head"><h2>حجوزاتك الجاية</h2><Link to="/book" className="btn lamp sm">حجز جديد</Link></div>
       {!list ? <Spinner /> : upcoming.length === 0 ? <Empty title="مفيش حجوزات جاية">اختار ميعاد وابدأ.</Empty> : <div className="bks">{upcoming.map((b) => <Card key={b.id} b={b} canCancel />)}</div>}

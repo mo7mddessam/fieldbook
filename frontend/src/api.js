@@ -27,6 +27,8 @@ const EXACT = {
   'Cannot book more than 30 days ahead': 'مينفعش تحجز لأكتر من 30 يوم لقدّام',
   'Fixed booking not found': 'الميعاد الثابت مش موجود',
   'This day is not part of the fixed booking': 'اليوم ده مش متاح في الميعاد الثابت',
+  'Current password is required': 'اكتب الباسورد الحالي',
+  'Current password is wrong': 'الباسورد الحالي غلط',
   'Forbidden': 'مش مسموحلك بالعملية دي',
 };
 const PATTERNS = [

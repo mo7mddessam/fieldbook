@@ -38,12 +38,16 @@ export async function getUserById(id) {
   return { id: user.id, name: user.name, phone: user.phone, role: user.role, telegram_linked: Boolean(user.telegram_chat_id) };
 }
 
-export async function updateUser(id, { name, password }) {
+export async function updateUser(id, { name, password, current_password }) {
   const user = await User.findByPk(id);
   if (!user) throw httpError(404, 'User not found');
 
   if (name) user.name = name;
-  if (password) user.password_hash = await bcrypt.hash(password, 10);
+  if (password) {
+    // تغيير الباسورد لازم معاه الباسورد الحالي
+    if (!(await bcrypt.compare(current_password, user.password_hash))) throw httpError(400, 'Current password is wrong');
+    user.password_hash = await bcrypt.hash(password, 10);
+  }
 
   await user.save();
   return { id: user.id, name: user.name, phone: user.phone, role: user.role };

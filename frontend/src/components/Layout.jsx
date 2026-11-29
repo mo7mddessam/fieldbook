@@ -9,6 +9,13 @@ export const Mark = ({ size = 34 }) => (
   </svg>
 );
 
+const UserIcon = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
+  </svg>
+);
+
 export default function Layout() {
   const { user, logout } = useAuth();
   const nav = useNavigate();
@@ -25,7 +32,10 @@ export default function Layout() {
         <div className="topact">
           {user ? (
             <>
-              <Link to="/me" className="who">{user.name}</Link>
+              <NavLink to="/me" className="account" aria-label="حسابي" title="حسابي">
+                <span className="who">{user.name}</span>
+                <i><UserIcon /></i>
+              </NavLink>
               <button className="btn ghost sm" onClick={() => { logout(); nav('/'); }}>خروج</button>
             </>
           ) : (

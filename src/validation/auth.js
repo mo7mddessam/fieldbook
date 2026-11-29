@@ -27,7 +27,10 @@ export const resetBody = z.object({
   new_password: newPassword,
 });
 
-export const updateMeBody = z.object({
-  name: name.optional(),
-  password: newPassword.optional(),
-});
+export const updateMeBody = z
+  .object({
+    name: name.optional(),
+    password: newPassword.optional(),
+    current_password: z.string().optional(),
+  })
+  .refine((v) => !v.password || v.current_password, { message: 'Current password is required', path: ['current_password'] });

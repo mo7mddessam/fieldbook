@@ -29,8 +29,8 @@ export async function getMe(req, res, next) {
 
 export async function updateMe(req, res, next) {
   try {
-    const { name, password } = req.body;
-    res.json(await updateUser(req.user.id, { name, password }));
+    const { name, password, current_password } = req.body;
+    res.json(await updateUser(req.user.id, { name, password, current_password }));
   } catch (err) {
     next(err);
   }
