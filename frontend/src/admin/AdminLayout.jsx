@@ -15,7 +15,7 @@ export default function AdminLayout() {
   return (
     <div className="admin">
       <aside className="side">
-        <Link to="/admin" className="brand"><Mark size={30} /><span>Golden Club<small>لوحة التحكم</small></span>
+        <Link to="/admin" className="brand"><Mark size={30} /><span>Golden Club<small>لوحة التحكم</small></span></Link>
         <nav>{ITEMS.map(([to, label, end]) => <NavLink key={to} to={to} end={end}>{label}</NavLink>)}</nav>
         <div className="side-foot">
           <Link to="/" className="muted">موقع الحجز</Link>
