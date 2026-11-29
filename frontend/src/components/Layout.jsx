@@ -16,6 +16,18 @@ const UserIcon = () => (
   </svg>
 );
 
+// اسم المطور مكتوب على دايرة بتلف
+const Credit = () => (
+  <svg className="credit" viewBox="0 0 200 200" role="img" aria-label="Designed and developed by Mohamed Essam" direction="ltr">
+    <defs><path id="credit-circle" d="M100 100 m-78 0 a78 78 0 1 1 156 0 a78 78 0 1 1 -156 0" /></defs>
+    <g className="credit-spin">
+      <text><textPath href="#credit-circle" textLength="486" lengthAdjust="spacing">DESIGNED &amp; DEVELOPED BY • MOHAMED ESSAM •</textPath></text>
+    </g>
+    <circle cx="100" cy="100" r="52" fill="none" stroke="currentColor" strokeOpacity=".25" strokeWidth="1.5" />
+    <text className="credit-mid" x="100" y="101" textAnchor="middle" dominantBaseline="middle">ME</text>
+  </svg>
+);
+
 export default function Layout() {
   const { user, logout } = useAuth();
   const nav = useNavigate();
@@ -50,10 +62,7 @@ export default function Layout() {
       <main><Outlet /></main>
 
       <footer className="foot">
-        <div className="foot-in">
-          <span className="brand"><Mark size={26} /><span>Golden Club</span></span>
-          <span className="muted">ملعب خماسي وسباعي، والاتنين مع بعض ملعب 11.</span>
-        </div>
+        <Credit />
       </footer>
 
       <nav className="tabbar" aria-label="التنقل">

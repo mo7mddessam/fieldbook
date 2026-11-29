@@ -23,7 +23,7 @@ export default function Home() {
     <>
       <section className="hero">
         <div className="hero-copy">
-          <h1>Golden Club</h1>
+          <h1>Golden<br />Club</h1>
           <p>اختار الملعب واليوم، وشوف المواعيد الفاضية والمشغولة قدامك، واحجز من موبايلك في دقيقة.</p>
           <div className="hero-cta">
             <Link to="/book" className="btn lamp lg">احجز ميعاد</Link>
@@ -49,7 +49,7 @@ export default function Home() {
         {center && !center.price_11_is_custom && <p className="muted note">سعر الملعب كامل هو مجموع سعر الخماسي والسباعي.</p>}
       </section>
 
-      <section className="wrap two">
+      <section className="wrap">
         <div>
           <h2>مواعيد الشغل</h2>
           {schedule.length === 0 ? <p className="muted">لسه المواعيد متحددتش.</p> : (
@@ -60,14 +60,6 @@ export default function Home() {
               })}
             </ul>
           )}
-        </div>
-        <div>
-          <h2>الحجز بيمشي إزاي</h2>
-          <ol className="steps">
-            <li><b>اختار</b>النوع واليوم والوقت من المواعيد الفاضية.</li>
-            <li><b>ابعت الحجز</b>بيتثبّت لك {center?.hold_minutes || 15} دقيقة لحد ما الإدارة تأكده.</li>
-            <li><b>استنى التأكيد</b>لو ربطت تليجرام هيجيلك إشعار أول ما الحجز يتأكد.</li>
-          </ol>
         </div>
       </section>
     </>
