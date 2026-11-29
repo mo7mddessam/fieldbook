@@ -16,23 +16,6 @@ const UserIcon = () => (
   </svg>
 );
 
-// شريط متحرك من الشمال لليمين باسم المطور ورقمه
-const Ticker = () => (
-  <div className="ticker">
-    <div className="ticker-track">
-      {[0, 1].map((half) => (
-        <div className="ticker-half" key={half} aria-hidden={half === 1}>
-          {[0, 1, 2, 3].map((i) => (
-            <a key={i} href="https://wa.me/201016690702" target="_blank" rel="noreferrer" tabIndex={half === 0 && i === 0 ? 0 : -1} dir="rtl">
-              تصميم وتطوير: <b><bdi>Mohamed Essam</bdi></b> · <bdi>01016690702</bdi>
-            </a>
-          ))}
-        </div>
-      ))}
-    </div>
-  </div>
-);
-
 export default function Layout() {
   const { user, logout } = useAuth();
   const nav = useNavigate();
@@ -67,7 +50,13 @@ export default function Layout() {
       <main><Outlet /></main>
 
       <footer className="foot">
-        <Ticker />
+        <div className="foot-in">
+          <span className="brand"><Mark size={26} /><span>Golden Club</span></span>
+          <span className="muted">ملعب خماسي وسباعي، والاتنين مع بعض ملعب 11.</span>
+        </div>
+        <a className="credit" href="https://wa.me/201016690702" target="_blank" rel="noreferrer">
+          تصميم وتطوير: <b><bdi>Mohamed Essam</bdi></b> · <bdi>01016690702</bdi>
+        </a>
       </footer>
 
       <nav className="tabbar" aria-label="التنقل">
