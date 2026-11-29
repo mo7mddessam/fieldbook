@@ -59,7 +59,7 @@ export function Register() {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const { busy, error, run } = useSubmit(async () => {
     await register(f.name, f.phone, f.password);
-    toast('أهلاً بيك في مركز شباب الدبايبة');
+    toast('أهلاً بيك في Golden Club');
     nav(from || '/book', { replace: true });
   });
   return (

@@ -71,7 +71,7 @@ async function pollOnce() {
     if (!user) {
       await telegram('sendMessage', {
         chat_id: msg.chat.id,
-        text: 'أهلاً بيك في مركز شباب الدبايبة 👋\nلربط حسابك افتح الموقع ← حسابي ← ربط تليجرام.',
+        text: 'أهلاً بيك في Golden Club 👋\nلربط حسابك افتح الموقع ← حسابي ← ربط تليجرام.',
       });
       continue;
     }

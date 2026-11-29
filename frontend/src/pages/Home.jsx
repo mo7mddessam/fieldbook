@@ -23,7 +23,7 @@ export default function Home() {
     <>
       <section className="hero">
         <div className="hero-copy">
-          <h1>مركز شباب<br />الدبايبة</h1>
+          <h1>Golden Club</h1>
           <p>اختار الملعب واليوم، وشوف المواعيد الفاضية والمشغولة قدامك، واحجز من موبايلك في دقيقة.</p>
           <div className="hero-cta">
             <Link to="/book" className="btn lamp lg">احجز ميعاد</Link>

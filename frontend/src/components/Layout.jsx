@@ -15,7 +15,7 @@ export default function Layout() {
   return (
     <div className="site">
       <header className="topbar">
-        <Link to="/" className="brand"><Mark /><span>مركز شباب الدبايبة</span></Link>
+        <Link to="/" className="brand"><Mark /><span>Golden Club</span></Link>
         <nav className="topnav">
           <NavLink to="/" end>الرئيسية</NavLink>
           <NavLink to="/book">احجز ملعب</NavLink>
@@ -41,7 +41,7 @@ export default function Layout() {
 
       <footer className="foot">
         <div className="foot-in">
-          <span className="brand"><Mark size={26} /><span>مركز شباب الدبايبة</span></span>
+          <span className="brand"><Mark size={26} /><span>Golden Club</span></span>
           <span className="muted">ملعب خماسي وسباعي، والاتنين مع بعض ملعب 11.</span>
         </div>
       </footer>

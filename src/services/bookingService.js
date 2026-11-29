@@ -191,7 +191,7 @@ export async function confirmBooking(id) {
   if (rows[0].status !== 'pending') throw httpError(`Cannot confirm a ${rows[0].status} booking`, 400);
 
   await setStatus(rows, 'confirmed');
-  notifyPlayer(rows, `✅ تم تأكيد حجزك #${id}\n${when(rows[0])}\nمركز شباب الدبايبة في انتظارك.`).catch(() => {});
+  notifyPlayer(rows, `✅ تم تأكيد حجزك #${id}\n${when(rows[0])}\nGolden Club في انتظارك.`).catch(() => {});
   return (await present(rows))[0];
 }
 
