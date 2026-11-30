@@ -67,7 +67,6 @@ export default function Settings() {
 
       <section className="card">
         <h3>مواعيد الشغل</h3>
-        <p className="muted small">بتتطبق على الخماسي والسباعي مع بعض. اقفل اليوم لو المركز مقفول فيه.</p>
         <div className="sched">
           {days.map((d, i) => (
             <div className="sched-row" key={i}>

@@ -31,7 +31,7 @@ export default function Layout() {
         <div className="topact">
           {user ? (
             <>
-              {user.role === 'admin' && <Link to="/admin" className="btn lamp sm dash">داشبورد</Link>}
+              {user.role === 'admin' && <Link to="/admin" className="btn lamp sm dash">Dashboard</Link>}
               <NavLink to="/me" className="account" aria-label="حسابي" title="حسابي">
                 <span className="who">{user.name}</span>
                 <i><UserIcon /></i>

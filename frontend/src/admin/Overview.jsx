@@ -35,7 +35,7 @@ export default function Overview() {
 
   return (
     <>
-      <header className="admin-head"><h1>نظرة عامة</h1><span className="muted">بتتحدث لوحدها كل 30 ثانية</span></header>
+      <header className="admin-head"><h1>نظرة عامة</h1></header>
 
       <div className="kpis">
         <Kpi label="حجوزات النهارده" value={num(stats.today_bookings)} />

@@ -24,7 +24,7 @@ export default function Home() {
       <section className="hero">
         <div className="hero-copy">
           <h1>Golden<br />Club</h1>
-          <p>اختار الملعب واليوم، وشوف المواعيد الفاضية والمشغولة قدامك، واحجز من موبايلك في دقيقة.</p>
+          <p>لمّ الشلة.. وسيب الملعب علينا.</p>
           <div className="hero-cta">
             <Link to="/book" className="btn lamp lg">احجز ميعاد</Link>
             <a href="#prices" className="btn ghost lg">الأسعار</a>
@@ -32,7 +32,6 @@ export default function Home() {
         </div>
         <div className="hero-pitch">
           <Pitch onSelect={(f) => nav(`/book?format=${f}`)} captions={captions} />
-          <p className="hint">دوس على الملعب اللي عايزه. الدايرة اللي في النص هي الملعب كامل.</p>
         </div>
       </section>
 

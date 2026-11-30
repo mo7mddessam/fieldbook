@@ -50,7 +50,7 @@ export default function Calendar() {
         </div>
       </header>
 
-      <div className="cal-legend"><span><i className="sw confirmed" />مؤكد</span><span><i className="sw pending" />مستني تأكيد</span><span><i className="sw closure" />إغلاق</span><span className="muted">كل يوم متقسم: الخماسي والسباعي. الحجز الكامل بيغطي الاتنين.</span></div>
+      <div className="cal-legend"><span><i className="sw confirmed" />مؤكد</span><span><i className="sw pending" />مستني تأكيد</span><span><i className="sw closure" />إغلاق</span></div>
 
       {!items ? <Spinner /> : (
         <div className="cal-scroll">
