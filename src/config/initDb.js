@@ -5,6 +5,8 @@ import '../models/index.js'; // لازم يتحمّل قبل sync عشان ال�
 const STEPS = [
   ['bookings.group_id', 'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS group_id UUID'],
   ['bookings.fixed_id', 'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS fixed_id INTEGER'],
+  ['bookings.deposit_due', 'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS deposit_due INTEGER'],
+  ['bookings.deposit_paid', 'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS deposit_paid BOOLEAN NOT NULL DEFAULT FALSE'],
   ['users.reset_code_hash', 'ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_code_hash VARCHAR(255)'],
   ['users.reset_code_expires', 'ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_code_expires TIMESTAMPTZ'],
   ['users.reset_attempts', 'ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_attempts INTEGER NOT NULL DEFAULT 0'],

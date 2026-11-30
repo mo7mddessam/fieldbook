@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { Empty, Spinner, Badge, toast } from '../components/ui.jsx';
 import Pitch from '../components/Pitch.jsx';
 import { FORMATS, addDays, fmtDayShort, fmtTimeISO, fmtDateISO, money, num, today } from '../utils.js';
-import { decide, holdsNow } from './shared.jsx';
+import { holdsNow, DepositState, PendingActions } from './shared.jsx';
 
 const Kpi = ({ label, value, tone }) => <div className={`kpi ${tone || ''}`}><span>{label}</span><b>{value}</b></div>;
 
@@ -57,10 +57,9 @@ export default function Overview() {
             <ul className="queue">
               {pending.slice(0, 6).map((b) => (
                 <li key={b.id}>
-                  <div><b>{b.player_name}</b><span className="muted">{FORMATS[b.format]?.name} · {fmtDateISO(b.start_at)} · {fmtTimeISO(b.start_at)}</span></div>
+                  <div><b>{b.player_name}</b><span className="muted">{FORMATS[b.format]?.name} · {fmtDateISO(b.start_at)} · {fmtTimeISO(b.start_at)}</span><DepositState b={b} /></div>
                   <div className="acts">
-                    <button className="btn lamp sm" onClick={() => decide(b.id, 'confirm', load)}>تأكيد</button>
-                    <button className="btn ghost sm" onClick={() => decide(b.id, 'reject', load)}>رفض</button>
+                    <PendingActions b={b} reload={load} />
                   </div>
                 </li>
               ))}
@@ -104,7 +103,7 @@ export default function Overview() {
               {todayList.map((b) => (
                 <li key={b.id}>
                   <div><b>{fmtTimeISO(b.start_at)} - {fmtTimeISO(b.end_at)}</b><span className="muted">{b.player_name} · {FORMATS[b.format]?.name}</span></div>
-                  <Badge status={b.status} />
+                  <div className="acts"><DepositState b={b} /><Badge status={b.status} /></div>
                 </li>
               ))}
             </ul>

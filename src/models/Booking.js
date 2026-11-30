@@ -19,6 +19,9 @@ const Booking = sequelize.define('Booking', {
   group_id: { type: DataTypes.UUID, allowNull: true },
   // لو الصف ده تابع لميعاد ثابت
   fixed_id: { type: DataTypes.INTEGER, allowNull: true },
+  // العربون المطلوب من اللاعب (فاضي = حجز من غير عربون) وهل الأدمن علّم إنه وصل
+  deposit_due: { type: DataTypes.INTEGER, allowNull: true },
+  deposit_paid: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
 }, { tableName: 'bookings' });
 
 export default Booking;

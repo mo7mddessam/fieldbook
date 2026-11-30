@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { Badge, Spinner, toast } from '../components/ui.jsx';
 import { DAYS, FORMATS, addDays, cairoDate, cairoMinutes, dowOf, fmtDayShort, fmtTimeISO, money, startOfWeek, t12, today, waLink } from '../utils.js';
-import { decide } from './shared.jsx';
+import { markDeposit, DepositState, PendingActions } from './shared.jsx';
 
 const PX = 46; // ارتفاع الساعة
 
@@ -86,7 +86,9 @@ export default function Calendar() {
             <>
               <h3>{picked.player_name} <Badge status={picked.status} /></h3>
               <p>{FORMATS[picked.format].name} · {fmtTimeISO(picked.start_at)} - {fmtTimeISO(picked.end_at)} · {money(picked.total_price)} · <a className="phone" href={waLink(picked.player_phone)} target="_blank" rel="noreferrer">{picked.player_phone}</a></p>
-              {picked.status === 'pending' && <div className="acts"><button className="btn lamp sm" onClick={() => decide(picked.id, 'confirm', load)}>تأكيد</button><button className="btn ghost sm" onClick={() => decide(picked.id, 'reject', load)}>رفض</button></div>}
+              <p>العربون: <DepositState b={picked} /></p>
+              {picked.status === 'pending' ? <div className="acts"><PendingActions b={picked} reload={load} /></div>
+                : !picked.fixed_id && <div className="acts"><button className="btn ghost sm" onClick={() => markDeposit(picked, !picked.deposit_paid, load)}>{picked.deposit_paid ? 'شيل علامة الدفع' : 'علّم إنه دفع'}</button></div>}
             </>
           )}
         </section>

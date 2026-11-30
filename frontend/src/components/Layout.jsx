@@ -52,6 +52,7 @@ export default function Layout() {
       <footer className="foot">
         <div className="foot-in">
           <span className="brand"><Mark size={26} /><span>Golden Club</span></span>
+          <span className="muted">ملعب خماسي وسباعي، والاتنين مع بعض ملعب 11.</span>
         </div>
         <a className="credit" href="https://wa.me/201016690702" target="_blank" rel="noreferrer">
           تصميم وتطوير: <b><bdi>Mohamed Essam</bdi></b> · <bdi>01016690702</bdi>

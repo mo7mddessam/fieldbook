@@ -1,5 +1,5 @@
 import { Fields } from '../models/index.js';
-import { getHoldMinutes, getPrice11 } from './settingService.js';
+import { getHoldMinutes, getPrice11, getDeposit } from './settingService.js';
 
 function httpError(message, status) {
   const err = new Error(message);
@@ -62,5 +62,6 @@ export async function getCenter() {
     price_11_per_hour: custom ?? sum,
     price_11_is_custom: custom !== null,
     hold_minutes: await getHoldMinutes(),
+    deposit: await getDeposit(),
   };
 }

@@ -1,4 +1,4 @@
-import { getSetting, setSetting } from '../services/settingService.js';
+import { getSetting, setSetting, getDeposit, setDeposit } from '../services/settingService.js';
 
 const ALLOWED = ['hold_minutes', 'price_11_per_hour'];
 
@@ -28,5 +28,17 @@ export async function update(req, res, next) {
 
     await setSetting(key, value);
     res.json({ key, value: String(value) });
+  } catch (err) { next(err); }
+}
+
+export async function readDeposit(req, res, next) {
+  try {
+    res.json(await getDeposit());
+  } catch (err) { next(err); }
+}
+
+export async function updateDeposit(req, res, next) {
+  try {
+    res.json(await setDeposit(req.body));
   } catch (err) { next(err); }
 }

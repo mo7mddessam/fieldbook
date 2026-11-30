@@ -14,6 +14,7 @@ export default function Settings() {
   const [prices, setPrices] = useState({});
   const [p11, setP11] = useState({ custom: false, value: '' });
   const [hold, setHold] = useState('');
+  const [dep, setDep] = useState(null);
   const [closures, setClosures] = useState([]);
   const [cl, setCl] = useState({ target: 'both', start: '', end: '', reason: '' });
 
@@ -23,6 +24,7 @@ export default function Settings() {
     setPrices(Object.fromEntries(c.fields.map((f) => [f.type, Math.round(f.price_per_hour)])));
     setP11({ custom: c.price_11_is_custom, value: c.price_11_is_custom ? c.price_11_per_hour : '' });
     setHold(c.hold_minutes);
+    setDep({ ...c.deposit, value: c.deposit.value || '' });
     const sched = await api(`/fields/${c.fields[0].id}/schedule`);
     setDays(DAYS.map((_, i) => { const s = sched.find((x) => x.day_of_week === i); return { open: Boolean(s), from: s ? s.open_time.slice(0, 5) : '16:00', to: s ? s.close_time.slice(0, 5) : '24:00' }; }));
     const all = (await Promise.all(c.fields.map((f) => api(`/fields/${f.id}/closures`).then((l) => l.map((x) => ({ ...x, type: f.type })))))).flat();
@@ -44,6 +46,9 @@ export default function Settings() {
 
   const saveHold = run(() => api('/settings/hold_minutes', { method: 'PUT', body: { value: Number(hold) } }), 'تم الحفظ');
 
+  const saveDeposit = run(() => api('/settings/deposit', { method: 'PUT', body: { ...dep, value: Number(dep.value) || 0 } }), 'تم حفظ العربون');
+  const setD = (k) => (e) => setDep({ ...dep, [k]: e.target.value });
+
   const addClosure = run(async () => {
     const targets = cl.target === 'both' ? center.fields : center.fields.filter((f) => f.type === cl.target);
     for (const f of targets) await api(`/fields/${f.id}/closures`, { method: 'POST', body: { start_at: cl.start, end_at: cl.end, reason: cl.reason } });
@@ -52,7 +57,7 @@ export default function Settings() {
 
   const delClosure = (c) => run(() => api(`/fields/${center.fields.find((f) => f.type === c.type).id}/closures/${c.id}`, { method: 'DELETE' }), 'تم حذف الإغلاق')();
 
-  if (!center || !days) return <Spinner />;
+  if (!center || !days || !dep) return <Spinner />;
   const upd = (i, patch) => setDays(days.map((d, k) => (k === i ? { ...d, ...patch } : d)));
   const sum = Number(prices[5] || 0) + Number(prices[7] || 0);
 
@@ -91,6 +96,24 @@ export default function Settings() {
           <div className="acts"><button className="btn lamp" onClick={saveHold}>حفظ</button></div>
         </section>
       </div>
+
+      <section className="card">
+        <h3>العربون</h3>
+        <p className="muted small">اللاعب بيحوّل على الأرقام دي ويبعتلك واتساب، وإنت تتأكد إن الفلوس وصلت وتدوس "العربون وصل". المواعيد الثابتة معفية. خلي مدة تثبيت الحجز كفاية (مثلاً 60 دقيقة).</p>
+        <div className="cl-form">
+          <Field label="نظام العربون"><select value={dep.type} onChange={setD('type')}><option value="off">من غير عربون</option><option value="fixed">مبلغ ثابت</option><option value="percent">نسبة من سعر الحجز</option></select></Field>
+          {dep.type !== 'off' && (
+            <>
+              <Field label="على اللاعب"><select value={dep.required ? 'yes' : 'no'} onChange={(e) => setDep({ ...dep, required: e.target.value === 'yes' })}><option value="no">اختياري (يختار يدفع أو لأ)</option><option value="yes">إجباري على كل حجز</option></select></Field>
+              <Field label={dep.type === 'percent' ? 'النسبة (%)' : 'المبلغ (ج)'}><input type="number" min="1" max={dep.type === 'percent' ? 100 : undefined} value={dep.value} onChange={setD('value')} /></Field>
+              <Field label="رقم فودافون كاش"><input dir="ltr" inputMode="tel" value={dep.vodafone_cash} onChange={setD('vodafone_cash')} placeholder="010xxxxxxxx" /></Field>
+              <Field label="InstaPay (رقم أو عنوان)"><input dir="ltr" value={dep.instapay} onChange={setD('instapay')} placeholder="name@instapay" /></Field>
+              <Field label="واتساب صاحب الملعب"><input dir="ltr" inputMode="tel" value={dep.whatsapp} onChange={setD('whatsapp')} placeholder="010xxxxxxxx" /></Field>
+            </>
+          )}
+        </div>
+        <div className="acts"><button className="btn lamp" onClick={saveDeposit}>حفظ العربون</button></div>
+      </section>
 
       <section className="card">
         <h3>الإغلاقات (صيانة أو مناسبة)</h3>

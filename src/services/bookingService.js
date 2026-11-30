@@ -3,7 +3,7 @@ import { Op } from 'sequelize';
 import { DateTime } from 'luxon';
 import sequelize from '../config/db.js';
 import { Fields, Booking, User } from '../models/index.js';
-import { getHoldMinutes, getPrice11 } from './settingService.js';
+import { getHoldMinutes, getPrice11, getDeposit, depositFor } from './settingService.js';
 import { fieldsForFormat } from './fieldService.js';
 import { notifyAdmins, sendToUser } from './notifier.js';
 import { syncFixedBookings } from './fixedService.js';
@@ -44,6 +44,7 @@ async function present(rows) {
 
   return [...groups.values()].map((list) => {
     const first = list[0];
+    const total = list.reduce((sum, r) => sum + Number(r.total_price), 0);
     return {
       id: Math.min(...list.map((r) => r.id)),
       group_id: first.group_id,
@@ -53,7 +54,9 @@ async function present(rows) {
       player_phone: first.player_phone,
       start_at: first.start_at,
       end_at: first.end_at,
-      total_price: list.reduce((sum, r) => sum + Number(r.total_price), 0),
+      total_price: total,
+      deposit_amount: first.deposit_due,
+      deposit_paid: first.deposit_paid,
       status: first.status,
       expires_at: first.expires_at,
       created_at: first.createdAt,
@@ -100,6 +103,11 @@ export async function createBooking(authUser, data) {
   const expiresAt = DateTime.now().plus({ minutes: await getHoldMinutes() }).toJSDate();
   const groupId = fields.length > 1 ? randomUUID() : null;
 
+  // العربون: إجباري = على كل حجز، اختياري = لو اللاعب اختار. المبلغ بيتثبّت على الحجز وقت عمله
+  const deposit = await getDeposit();
+  const amount = depositFor(deposit, prices.reduce((s, p) => s + p, 0));
+  const depositDue = amount && (deposit.required || data.with_deposit) ? amount : null;
+
   let rows;
   try {
     rows = await sequelize.transaction(async (t) => {
@@ -130,6 +138,7 @@ export async function createBooking(authUser, data) {
               status: 'pending',
               expires_at: expiresAt,
               group_id: groupId,
+              deposit_due: depositDue,
             },
             { transaction: t }
           )
@@ -144,7 +153,7 @@ export async function createBooking(authUser, data) {
 
   const [booking] = await present(rows);
   notifyAdmins(
-    `🔔 حجز جديد مستني تأكيدك #${booking.id}\n${player.name} - ${player.phone}\n${FORMAT_NAME[booking.format]}\n${when(rows[0])}\nالإجمالي: ${booking.total_price} ج`
+    `🔔 حجز جديد مستني تأكيدك #${booking.id}\n${player.name} - ${player.phone}\n${FORMAT_NAME[booking.format]}\n${when(rows[0])}\nالإجمالي: ${booking.total_price} ج\n${booking.deposit_amount ? `العربون المطلوب: ${booking.deposit_amount} ج` : 'من غير عربون'}`
   ).catch(() => {});
   return booking;
 }
@@ -171,6 +180,60 @@ export async function rejectBooking(id) {
 
   await setStatus(rows, 'rejected');
   notifyPlayer(rows, `❌ للأسف تم رفض حجزك #${id}\n${when(rows[0])}\nتقدر تحجز ميعاد تاني.`).catch(() => {});
+  return (await present(rows))[0];
+}
+
+// الأدمن يرجّع حجز ملغي أو مهلته خلصت (مثلاً دفع العربون متأخر): بيرجع مؤكد لو الميعاد لسه فاضي
+export async function restoreBooking(id) {
+  await refreshBookings();
+  const rows = await rowsOf(id);
+  if (!['cancelled', 'expired'].includes(rows[0].status)) throw httpError(`Cannot restore a ${rows[0].status} booking`, 400);
+  if (rows[0].end_at <= new Date()) throw httpError('Cannot restore a booking that already ended', 400);
+
+  const start = toTime(rows[0].start_at);
+  const end = toTime(rows[0].end_at);
+  for (const row of rows) await checkField({ id: row.field_id }, start, end);
+
+  try {
+    await sequelize.transaction(async (t) => {
+      const clash = await Booking.findOne({
+        where: {
+          field_id: rows.map((r) => r.field_id),
+          status: ACTIVE,
+          start_at: { [Op.lt]: rows[0].end_at },
+          end_at: { [Op.gt]: rows[0].start_at },
+        },
+        transaction: t,
+      });
+      if (clash) throw httpError('This time slot is already booked', 409);
+
+      await Booking.update(
+        { status: 'confirmed', expires_at: null },
+        { where: { id: rows.map((r) => r.id) }, transaction: t }
+      );
+    });
+  } catch (err) {
+    if (err.original?.code === '23P01') throw httpError('This time slot is already booked', 409);
+    throw err;
+  }
+  rows.forEach((r) => { r.status = 'confirmed'; r.expires_at = null; });
+
+  notifyPlayer(rows, `✅ تم ترجيع حجزك #${id} وهو مؤكد\n${when(rows[0])}\nGolden Club في انتظارك.`).catch(() => {});
+  return (await present(rows))[0];
+}
+
+// الأدمن يعلّم إن العربون وصل (أو يشيل العلامة). لو الحجز لسه مستني بيتأكد على طول
+export async function setDepositPaid(id, paid) {
+  await expireOldBookings();
+  const rows = await rowsOf(id);
+  if (rows[0].fixed_id) throw httpError('Fixed bookings have no deposit', 400);
+
+  const confirmNow = paid && rows[0].status === 'pending';
+  const changes = confirmNow ? { deposit_paid: paid, status: 'confirmed', expires_at: null } : { deposit_paid: paid };
+  await Booking.update(changes, { where: { id: rows.map((r) => r.id) } });
+  rows.forEach((r) => Object.assign(r, changes));
+
+  if (confirmNow) notifyPlayer(rows, `✅ العربون وصل واتأكد حجزك #${id}\n${when(rows[0])}\nGolden Club في انتظارك.`).catch(() => {});
   return (await present(rows))[0];
 }
 

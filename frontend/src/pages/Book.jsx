@@ -4,7 +4,8 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Spinner, toast } from '../components/ui.jsx';
 import Pitch from '../components/Pitch.jsx';
-import { FORMATS, addDays, cairoParts, durText, dowOf, DAYS, fmtDay, fmtDayShort, fmtTimeISO, fromMin, money, t12, toISOLocal, toMin, today } from '../utils.js';
+import Deposit from '../components/Deposit.jsx';
+import { FORMATS, addDays, cairoParts, durText, dowOf, DAYS, fmtDay, fmtDayShort, fmtTimeISO, fromMin, money, t12, toISOLocal, toMin, today, depositFor } from '../utils.js';
 
 const STEP = 30;
 const MIN_DUR = 60;
@@ -50,6 +51,7 @@ export default function Book() {
   const [dur, setDur] = useState(sp.get('dur') ? Number(sp.get('dur')) : 60);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(null);
+  const [pay, setPay] = useState(null); // اختيار العربون لو اختياري
 
   const setParam = (k, v) => { const n = new URLSearchParams(sp); n.set(k, v); n.delete('start'); n.delete('dur'); setSp(n, { replace: true }); setStart(null); };
 
@@ -69,6 +71,9 @@ export default function Book() {
 
   const pph = format === '11' ? center?.price_11_per_hour : center?.fields.find((f) => f.type === format)?.price_per_hour;
   const total = pph ? (Number(pph) * effDur) / 60 : 0;
+  const dep = depositFor(center?.deposit, total);
+  const mustPay = Boolean(dep && center.deposit.required);
+  const mustChoose = Boolean(dep && !mustPay && pay === null);
   // قبل 6 الصبح بنعرض كمان "الليلة" (سهرة امبارح)
   const lateNight = cairoParts().minutes < 360;
   const days = Array.from({ length: lateNight ? 15 : 14 }, (_, i) => addDays(today(), i - (lateNight ? 1 : 0)));
@@ -78,7 +83,7 @@ export default function Book() {
     if (!user) return nav('/login', { state: { from: `/book?format=${format}&date=${date}&start=${start}&dur=${effDur}` } });
     setBusy(true);
     try {
-      const b = await api('/bookings', { method: 'POST', body: { format, start_at: toISOLocal(date, start), end_at: toISOLocal(date, start + effDur) } });
+      const b = await api('/bookings', { method: 'POST', body: { format, start_at: toISOLocal(date, start), end_at: toISOLocal(date, start + effDur), with_deposit: Boolean(dep && (mustPay || pay)) } });
       setDone(b);
     } catch (err) {
       toast(err.message, 'err');
@@ -93,6 +98,7 @@ export default function Book() {
         <h1>الحجز اتبعت</h1>
         <p>حجزك <b>{FORMATS[done.format].name}</b> يوم {fmtDay(date)} من {fmtTimeISO(done.start_at)} لـ {fmtTimeISO(done.end_at)} مثبّت لك دلوقتي، مستني تأكيد الإدارة.</p>
         <div className="sum"><span>الإجمالي</span><b>{money(done.total_price)}</b></div>
+        <Deposit booking={done} deposit={center?.deposit} name={user?.name} />
         {!user?.telegram_linked && <p className="muted">اربط تليجرام من صفحة حسابي عشان يوصلك التأكيد.</p>}
         <div className="hero-cta"><Link to="/me" className="btn lamp lg">حجوزاتي</Link><button className="btn ghost lg" onClick={() => { setDone(null); setStart(null); }}>حجز تاني</button></div>
       </section>
@@ -155,8 +161,15 @@ export default function Book() {
             <dt>المدة</dt><dd>{validStart ? durText(effDur) : '-'}</dd>
           </dl>
           <div className="sum"><span>الإجمالي</span><b>{validStart ? money(total) : '-'}</b></div>
-          <button className="btn lamp lg block" disabled={!validStart || busy} onClick={submit}>{busy ? 'ثواني...' : user ? 'ابعت الحجز' : 'سجّل دخول وكمّل'}</button>
-          <p className="muted small">الحجز بيتثبّت لك {center?.hold_minutes || 15} دقيقة لحد ما الإدارة تأكده.</p>
+          {validStart && mustPay && <p className="dep-note">العربون المطلوب: <b>{money(dep)}</b></p>}
+          {validStart && dep && !mustPay && (
+            <div className="dep-choice" role="group" aria-label="العربون">
+              <button type="button" className={`chip ${pay === true ? 'on' : ''}`} aria-pressed={pay === true} onClick={() => setPay(true)}>هدفع عربون {money(dep)}</button>
+              <button type="button" className={`chip ${pay === false ? 'on' : ''}`} aria-pressed={pay === false} onClick={() => setPay(false)}>من غير عربون</button>
+            </div>
+          )}
+          <button className="btn lamp lg block" disabled={!validStart || busy || (user && mustChoose)} onClick={submit}>{busy ? 'ثواني...' : !user ? 'سجّل دخول وكمّل' : validStart && mustChoose ? 'اختار: بعربون ولا من غير' : 'ابعت الحجز'}</button>
+          <p className="muted small">الحجز بيتثبّت لك {center?.hold_minutes || 15} دقيقة لحد ما {dep && (mustPay || pay) ? 'تحوّل العربون و' : ''}الإدارة تأكده.</p>
         </aside>
       </div>
     </section>

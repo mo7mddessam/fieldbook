@@ -52,3 +52,11 @@ export const durText = (min) => (min % 60 === 0 ? `${min / 60} ساعة` : min <
 export const money = (n) => `${new Intl.NumberFormat(NUM, { maximumFractionDigits: 0 }).format(Number(n) || 0)} ج`;
 export const num = (n) => new Intl.NumberFormat(NUM).format(n);
 export const waLink = (phone) => `https://wa.me/20${String(phone).replace(/^0/, '')}`;
+
+// نفس حساب الباك إند: مبلغ العربون لحجز معين
+export function depositFor(deposit, total) {
+  if (!['fixed', 'percent'].includes(deposit?.type)) return null;
+  const raw = deposit.type === 'fixed' ? deposit.value : Math.ceil((total * deposit.value) / 100);
+  const amount = Math.min(raw, total);
+  return amount > 0 ? amount : null;
+}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import Deposit from '../components/Deposit.jsx';
 import { Badge, Countdown, Empty, Field, Spinner, toast } from '../components/ui.jsx';
 import { FORMATS, durText, fmtDateISO, fmtTimeISO, money } from '../utils.js';
 
@@ -87,6 +88,9 @@ function ProfileCard() {
 export default function Me() {
   const { user } = useAuth();
   const [list, setList] = useState(null);
+  const [deposit, setDeposit] = useState(null);
+
+  useEffect(() => { api('/fields/center').then((c) => setDeposit(c.deposit)).catch(() => {}); }, []);
 
   const load = useCallback(() => api('/bookings/me').then(setList).catch((e) => toast(e.message, 'err')), []);
   useEffect(() => { load(); const i = setInterval(load, 20000); return () => clearInterval(i); }, [load]);
@@ -111,9 +115,11 @@ export default function Me() {
         <Badge status={b.status} />
         <b>{money(b.total_price)}</b>
         {b.status === 'pending' && <small className="muted">يتلغي تلقائي بعد <Countdown to={b.expires_at} /></small>}
+        {b.deposit_paid ? <small className="muted">العربون وصل ✓</small> : b.deposit_amount && ['pending', 'confirmed'].includes(b.status) ? <small className="muted">العربون {money(b.deposit_amount)} لسه متأكدش</small> : null}
         {b.fixed_id && <small className="muted">ميعاد ثابت، للتعديل كلّم الإدارة</small>}
         {canCancel && !b.fixed_id && <button className="btn ghost sm" onClick={() => cancel(b)}>إلغاء</button>}
       </div>
+      {canCancel && b.status === 'pending' && <Deposit booking={b} deposit={deposit} name={user.name} />}
     </article>
   );
 

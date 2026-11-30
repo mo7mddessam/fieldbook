@@ -18,6 +18,18 @@ export async function reject(req, res, next) {
   } catch (err) { next(err); }
 }
 
+export async function restore(req, res, next) {
+  try {
+    res.json(await bookingService.restoreBooking(req.params.id));
+  } catch (err) { next(err); }
+}
+
+export async function deposit(req, res, next) {
+  try {
+    res.json(await bookingService.setDepositPaid(req.params.id, req.body.paid));
+  } catch (err) { next(err); }
+}
+
 export async function cancel(req, res, next) {
   try {
     res.json(await bookingService.cancelBooking(req.user, req.params.id));

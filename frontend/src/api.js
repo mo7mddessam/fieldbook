@@ -13,6 +13,7 @@ const EXACT = {
   'Time is outside working hours': 'الوقت ده خارج مواعيد الشغل',
   'Field is closed at this time': 'المركز مقفول في الوقت ده (صيانة أو إغلاق)',
   'Cannot book in the past': 'مينفعش تحجز في وقت عدّى',
+  'Cannot restore a booking that already ended': 'مينفعش ترجّع حجز ميعاده عدّى',
   'Booking must be within a single day': 'الحجز لازم يكون في يوم واحد',
   'This format is not available right now': 'النوع ده مش متاح دلوقتي',
   'Invalid or expired code': 'الكود غلط أو انتهت صلاحيته',
@@ -30,6 +31,12 @@ const EXACT = {
   'Current password is required': 'اكتب الباسورد الحالي',
   'Current password is wrong': 'الباسورد الحالي غلط',
   'Forbidden': 'مش مسموحلك بالعملية دي',
+  'Fixed bookings have no deposit': 'الميعاد الثابت ملوش عربون',
+  'Deposit value is required': 'اكتب قيمة العربون',
+  'Deposit percent must be 100 or less': 'النسبة لازم تكون 100 أو أقل',
+  'Add a Vodafone Cash or InstaPay number': 'اكتب رقم فودافون كاش أو InstaPay',
+  'Owner WhatsApp number is required': 'اكتب رقم واتساب صاحب الملعب',
+  'Deposit must be a whole number': 'العربون لازم يكون رقم صحيح',
 };
 const PATTERNS = [
   [/Phone number is not valid/i, 'رقم الموبايل غير صحيح، اكتبه زي 01012345678'],
@@ -37,7 +44,7 @@ const PATTERNS = [
   [/Password is longer/i, 'الباسورد طويل أوي'],
   [/Name must be at least/i, 'الاسم لازم يكون حرفين على الأقل'],
   [/Code must be 6 digits/i, 'الكود 6 أرقام'],
-  [/Cannot (confirm|reject|cancel) a/i, 'الحجز ده حالته اتغيرت، حدّث الصفحة'],
+  [/Cannot (confirm|reject|cancel|restore) a/i, 'الحجز ده حالته اتغيرت، حدّث الصفحة'],
   [/Booking not found/i, 'الحجز مش موجود'],
   [/closed/i, 'المركز مقفول في الوقت ده'],
 ];

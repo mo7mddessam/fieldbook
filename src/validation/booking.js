@@ -18,11 +18,15 @@ export const createBookingBody = z
     format: z.preprocess((v) => (v === undefined || v === null ? v : String(v)), format),
     start_at: isoDateTime,
     end_at: isoDateTime,
+    // لو العربون اختياري: اللاعب اختار يدفعه ولا لأ
+    with_deposit: z.boolean().optional(),
   })
   .refine((v) => at(v.start_at) < at(v.end_at), { message: 'Start time must be before end time', path: ['end_at'] })
   .refine((v) => at(v.start_at).toMillis() > Date.now() - 5 * 60 * 1000, {
     message: 'You cannot book a time in the past',
     path: ['start_at'],
   });
+
+export const depositPaidBody = z.object({ paid: z.boolean({ message: 'Paid must be true or false' }) });
 
 export const availabilityQuery = z.object({ format, date: isoDate });

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { Badge, Empty, Spinner, toast } from '../components/ui.jsx';
 import { FORMATS, STATUS, addDays, durText, fmtDateISO, fmtTimeISO, money, waLink } from '../utils.js';
-import { decide } from './shared.jsx';
+import { decide, markDeposit, DepositState, PendingActions } from './shared.jsx';
 
 export default function Bookings() {
   const [f, setF] = useState({ status: '', format: '', from: '', to: '' });
@@ -20,6 +20,10 @@ export default function Bookings() {
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
+  const restore = (b) => {
+    if (window.confirm(`ترجّع حجز ${b.player_name} يوم ${fmtDateISO(b.start_at)} الساعة ${fmtTimeISO(b.start_at)}؟`)) decide(b.id, 'restore', load);
+  };
+
   return (
     <>
       <header className="admin-head"><h1>الحجوزات</h1><span className="muted">{list ? `${list.length} حجز` : ''}</span></header>
@@ -34,7 +38,7 @@ export default function Bookings() {
       {!list ? <Spinner /> : list.length === 0 ? <Empty title="مفيش حجوزات بالفلاتر دي" /> : (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>#</th><th>اللاعب</th><th>الملعب</th><th>الموعد</th><th>الإجمالي</th><th>الحالة</th><th></th></tr></thead>
+            <thead><tr><th>#</th><th>اللاعب</th><th>الملعب</th><th>الموعد</th><th>الإجمالي</th><th>العربون</th><th>الحالة</th><th></th></tr></thead>
             <tbody>
               {list.map((b) => (
                 <tr key={b.id}>
@@ -43,9 +47,12 @@ export default function Bookings() {
                   <td>{FORMATS[b.format]?.name}</td>
                   <td>{fmtDateISO(b.start_at)}<span className="sub">{fmtTimeISO(b.start_at)} - {fmtTimeISO(b.end_at)} ({durText((new Date(b.end_at) - new Date(b.start_at)) / 60000)})</span></td>
                   <td>{money(b.total_price)}</td>
+                  <td><DepositState b={b} /></td>
                   <td><Badge status={b.status} /></td>
                   <td className="acts">
-                    {b.status === 'pending' && <><button className="btn lamp sm" onClick={() => decide(b.id, 'confirm', load)}>تأكيد</button><button className="btn ghost sm" onClick={() => decide(b.id, 'reject', load)}>رفض</button></>}
+                    {b.status === 'pending' && <PendingActions b={b} reload={load} />}
+                    {b.status !== 'pending' && b.status !== 'rejected' && !b.fixed_id && <button className="btn ghost sm" onClick={() => markDeposit(b, !b.deposit_paid, load)}>{b.deposit_paid ? 'شيل علامة الدفع' : 'علّم إنه دفع'}</button>}
+                    {['cancelled', 'expired'].includes(b.status) && new Date(b.end_at) > new Date() && <button className="btn lamp sm" onClick={() => restore(b)}>رجّع الحجز</button>}
                   </td>
                 </tr>
               ))}
