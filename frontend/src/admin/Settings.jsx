@@ -91,7 +91,6 @@ export default function Settings() {
 
         <section className="card">
           <h3>مدة تثبيت الحجز</h3>
-          <p className="muted small">لو الحجز فضل مستني ومحدش أكده خلال المدة دي، بيتلغي لوحده والميعاد يتفتح تاني.</p>
           <Field label="بالدقايق"><input type="number" min="1" value={hold} onChange={(e) => setHold(e.target.value)} /></Field>
           <div className="acts"><button className="btn lamp" onClick={saveHold}>حفظ</button></div>
         </section>
@@ -99,7 +98,6 @@ export default function Settings() {
 
       <section className="card">
         <h3>العربون</h3>
-        <p className="muted small">اللاعب بيحوّل على الأرقام دي ويبعتلك واتساب، وإنت تتأكد إن الفلوس وصلت وتدوس "العربون وصل". المواعيد الثابتة معفية. خلي مدة تثبيت الحجز كفاية (مثلاً 60 دقيقة).</p>
         <div className="cl-form">
           <Field label="نظام العربون"><select value={dep.type} onChange={setD('type')}><option value="off">من غير عربون</option><option value="fixed">مبلغ ثابت</option><option value="percent">نسبة من سعر الحجز</option></select></Field>
           {dep.type !== 'off' && (
