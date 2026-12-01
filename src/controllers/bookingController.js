@@ -58,3 +58,19 @@ export async function stats(req, res, next) {
     res.json(await bookingService.getStats());
   } catch (err) { next(err); }
 }
+export async function remove(req, res, next) {
+  try {
+    await bookingService.deleteBooking(req.params.id);
+    res.json({ deleted: 1 });
+  } catch (err) { next(err); }
+}
+
+export async function removeMany(req, res, next) {
+  try {
+    const { scope } = req.query;
+    if (scope !== 'all' && scope !== 'inactive') {
+      return res.status(400).json({ message: 'Scope must be all or inactive' });
+    }
+    res.json({ deleted: await bookingService.deleteBookings(scope) });
+  } catch (err) { next(err); }
+}

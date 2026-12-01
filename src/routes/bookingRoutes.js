@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth.js';
 import { authorizeAdmin } from '../middleware/authorizeAdmin.js';
-import { create, confirm, reject, restore, deposit, createManual, cancel, listMine, listAll, stats } from '../controllers/bookingController.js';
+import { create, confirm, reject, restore, deposit, createManual, cancel, listMine, listAll, stats, remove, removeMany } from '../controllers/bookingController.js';
 import { validate } from '../validation/validate.js';
 import { createBookingBody, depositPaidBody, manualBookingBody } from '../validation/booking.js';
 import { idParams } from '../validation/common.js';

@@ -9,10 +9,8 @@ import { notifyAdmins, sendToUser } from './notifier.js';
 import { syncFixedBookings } from './fixedService.js';
 import { ZONE, ACTIVE, httpError, checkField, splitPrices } from './bookingRules.js';
 
-// أقصى مدة اللاعب يحجز فيها لقدّام
 const MAX_DAYS_AHEAD = 30;
 const FORMAT_NAME = { 5: 'خماسي', 7: 'سباعي', 11: 'ملعب 11 (الملعب كامل)' };
-
 
 const fmt = (date, pattern) => DateTime.fromJSDate(date, { zone: ZONE }).setLocale('en').toFormat(pattern);
 const when = (b) => `${fmt(b.start_at, 'dd/MM')} من ${fmt(b.start_at, 'HH:mm')} إلى ${fmt(b.end_at, 'HH:mm')}`;
@@ -24,13 +22,11 @@ export async function expireOldBookings() {
   );
 }
 
-// بينضّف الحجوزات المنتهية وبعدين يكمّل المواعيد الثابتة
 export async function refreshBookings() {
   await expireOldBookings();
   await syncFixedBookings();
 }
 
-// ===== شكل الحجز اللي بيرجع للفرونت: حجز الـ 11 (صفين) بيتعرض كحجز واحد =====
 async function present(rows) {
   const fields = await Fields.findAll({ attributes: ['id', 'name', 'type'] });
   const typeOf = Object.fromEntries(fields.map((f) => [f.id, f.type]));
@@ -65,7 +61,6 @@ async function present(rows) {
   });
 }
 
-// كل صفوف الحجز (لو حجز 11 يرجّع الصفين)
 async function rowsOf(id) {
   const booking = await Booking.findByPk(id);
   if (!booking) throw httpError('Booking not found', 404);
@@ -82,7 +77,6 @@ function toTime(value) {
   return value instanceof Date ? DateTime.fromJSDate(value, { zone: ZONE }) : DateTime.fromISO(String(value), { zone: ZONE });
 }
 
-// التأكد من الوقت وحساب سعر كل ملعب
 async function prepare(data) {
   const fields = await fieldsForFormat(String(data.format));
   const start = toTime(data.start_at);
@@ -96,13 +90,11 @@ async function priceOf({ fields, start, end }) {
   return splitPrices(fields, end.diff(start, 'hours').hours, await getPrice11());
 }
 
-// بيسجّل صف لكل ملعب في نفس الترانزاكشن، ويمنع الحجز المزدوج
 async function insertBooking({ fields, start, end }, prices, values, before) {
   const groupId = fields.length > 1 ? randomUUID() : null;
   try {
     return await sequelize.transaction(async (t) => {
       if (before) await before(t);
-      // حماية إضافية من الحجز المزدوج (الأساس هو قيد الداتابيز no_overlapping_bookings)
       const clash = await Booking.findOne({
         where: {
           field_id: fields.map((f) => f.id),
@@ -138,7 +130,6 @@ async function insertBooking({ fields, start, end }, prices, values, before) {
   }
 }
 
-// حد الحجوزات لكل لاعب (حجز الـ 11 بيتحسب واحد). قفل صف اللاعب بيمنع طلبين في نفس اللحظة
 async function checkLimits(playerId, rules, t) {
   await User.findByPk(playerId, { transaction: t, lock: t.LOCK.UPDATE });
   const count = async (where) => {
@@ -163,7 +154,6 @@ async function checkLimits(playerId, rules, t) {
 export async function createBooking(authUser, data) {
   await refreshBookings();
 
-  // التوكن فيه id و role بس، فبنجيب الاسم والموبايل من الداتابيز
   const player = await User.findByPk(authUser.id);
   if (!player) throw httpError('User not found', 401);
 
@@ -174,7 +164,6 @@ export async function createBooking(authUser, data) {
   const prices = await priceOf(slot);
   const expiresAt = DateTime.now().plus({ minutes: await getHoldMinutes() }).toJSDate();
 
-  // العربون: إجباري = على كل حجز، اختياري = لو اللاعب اختار. المبلغ بيتثبّت على الحجز وقت عمله
   const deposit = await getDeposit();
   const amount = depositFor(deposit, prices.reduce((s, p) => s + p, 0));
   const depositDue = amount && (deposit.required || data.with_deposit) ? amount : null;
@@ -201,7 +190,6 @@ export async function createBooking(authUser, data) {
   return booking;
 }
 
-// الأدمن يحجز لعميل (تليفون أو حاضر في الملعب): بيتسجل مؤكد على طول
 export async function createManualBooking(admin, data) {
   await refreshBookings();
   const slot = await prepare(data);
@@ -219,7 +207,6 @@ export async function createManualBooking(admin, data) {
 }
 
 async function notifyPlayer(rows, text) {
-  // الحجز اليدوي والثابت متسجلين باسم الأدمن، فمفيش لاعب نبعتله
   if (rows[0].is_manual || rows[0].fixed_id) return;
   const player = await User.findByPk(rows[0].user_id);
   await sendToUser(player, text);
@@ -245,7 +232,6 @@ export async function rejectBooking(id) {
   return (await present(rows))[0];
 }
 
-// الأدمن يرجّع حجز ملغي أو مهلته خلصت (مثلاً دفع العربون متأخر): بيرجع مؤكد لو الميعاد لسه فاضي
 export async function restoreBooking(id) {
   await refreshBookings();
   const rows = await rowsOf(id);
@@ -284,7 +270,6 @@ export async function restoreBooking(id) {
   return (await present(rows))[0];
 }
 
-// الأدمن يعلّم إن العربون وصل (أو يشيل العلامة). لو الحجز لسه مستني بيتأكد على طول
 export async function setDepositPaid(id, paid) {
   await expireOldBookings();
   const rows = await rowsOf(id);
@@ -314,10 +299,25 @@ export async function cancelBooking(user, id) {
   return (await present(rows))[0];
 }
 
+export async function deleteBooking(id) {
+  const rows = await rowsOf(id);
+  if (rows[0].fixed_id) {
+    throw httpError('Fixed bookings are managed from the fixed schedule page', 400);
+  }
+  await Booking.destroy({ where: { id: rows.map((r) => r.id) } });
+}
+
+export async function deleteBookings(scope) {
+  const where = { fixed_id: null };
+  if (scope === 'inactive') {
+    where.status = { [Op.in]: ['cancelled', 'expired', 'rejected'] };
+  }
+  return Booking.destroy({ where });
+}
+
 export async function listMyBookings(user) {
   await refreshBookings();
   const me = await User.findByPk(user.id);
-  // الحجوزات العادية بتاعتي + المواعيد الثابتة المسجلة على رقمي
   const rows = await Booking.findAll({
     where: {
       [Op.or]: [
@@ -344,7 +344,6 @@ export async function listAllBookings(query) {
   return query.format ? list.filter((b) => b.format === String(query.format)) : list;
 }
 
-// ===== إحصائيات الداشبورد =====
 export async function getStats() {
   await refreshBookings();
 

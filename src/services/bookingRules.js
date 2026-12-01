@@ -1,7 +1,6 @@
 import { Op } from 'sequelize';
 import { FieldSchedule, FieldClosure } from '../models/index.js';
 
-// قواعد مشتركة بين الحجز العادي والميعاد الثابت
 export const ZONE = 'Africa/Cairo';
 export const ACTIVE = ['pending', 'confirmed'];
 
@@ -11,26 +10,21 @@ export function httpError(message, status) {
   return err;
 }
 
-// ===== مواعيد الشغل (ممكن تعدّي نص الليل) =====
 export const toMinutes = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 
-// بداية ونهاية الشغل بالدقايق من أول اليوم. القفل 02:00 مع فتح 16:00 معناه 2 بالليل بعد نص الليل
 export function openMinutes(schedule) {
   const open = toMinutes(schedule.open_time);
   const close = toMinutes(schedule.close_time);
   return { open, close: close <= open ? close + 1440 : close };
 }
 
-// الساعة على اليوم ده (1500 دقيقة = 1 بالليل اليوم اللي بعده)
 export function atMinutes(day, minutes) {
   return day.startOf('day')
     .plus({ days: Math.floor(minutes / 1440) })
     .set({ hour: Math.floor((minutes % 1440) / 60), minute: minutes % 60 });
 }
 
-// ===== فحوصات الملعب =====
 export async function checkField(field, start, end) {
-  // الوقت ممكن يكون تبع شغل اليوم نفسه، أو سهرة اليوم اللي قبله
   let hasSchedule = false;
   let fits = false;
   for (const day of [start.startOf('day'), start.startOf('day').minus({ days: 1 })]) {
@@ -54,7 +48,6 @@ export async function checkField(field, start, end) {
   if (closure) throw httpError('Field is closed at this time', 400);
 }
 
-// سعر كل صف: الخماسي والسباعي بسعرهم، والـ 11 بسعر خاص (لو الأدمن حدده) موزّع على الصفين
 export function splitPrices(fields, hours, price11) {
   const base = fields.map((f) => Number(f.price_per_hour) * hours);
   if (fields.length === 1 || price11 === null) return base;

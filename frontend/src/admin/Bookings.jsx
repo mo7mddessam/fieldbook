@@ -26,9 +26,30 @@ export default function Bookings() {
     if (window.confirm(`ترجّع حجز ${b.player_name} يوم ${fmtDateISO(b.start_at)} الساعة ${fmtTimeISO(b.start_at)}؟`)) decide(b.id, 'restore', load);
   };
 
+  const remove = async (b) => {
+    if (!window.confirm(`تحذف حجز ${b.player_name} يوم ${fmtDateISO(b.start_at)} نهائياً؟ مفيش رجوع.`)) return;
+    try {
+      await api(`/bookings/${b.id}`, { method: 'DELETE' });
+      toast('اتحذف');
+      load();
+    } catch (err) { toast(err.message, 'err'); }
+  };
+
+  const removeMany = async (scope) => {
+    const text = scope === 'all'
+      ? 'هتمسح كل الحجوزات نهائياً، ومعاها الإيراد والإحصائيات. متأكد؟'
+      : 'هتمسح كل الحجوزات الملغية والمنتهية والمرفوضة نهائياً. متأكد؟';
+    if (!window.confirm(text)) return;
+    try {
+      const { deleted } = await api(`/bookings?scope=${scope}`, { method: 'DELETE' });
+      toast(`اتمسح ${deleted} حجز`);
+      load();
+    } catch (err) { toast(err.message, 'err'); }
+  };
+
   return (
     <>
-      <header className="admin-head"><h1>الحجوزات</h1><span className="muted">{list ? `${list.length} حجز` : ''}</span><button className={`btn sm ${adding ? 'ghost' : 'lamp'}`} onClick={() => setAdding(!adding)}>{adding ? 'قفل' : '+ حجز جديد'}</button></header>
+      <header className="admin-head"><h1>الحجوزات</h1><span className="muted">{list ? `${list.length} حجز` : ''}</span><button className={`btn sm ${adding ? 'ghost' : 'lamp'}`} onClick={() => setAdding(!adding)}>{adding ? 'قفل' : '+ حجز جديد'}</button><button className="btn ghost sm" onClick={() => removeMany('inactive')}>امسح الملغي والمنتهي</button><button className="btn ghost sm" onClick={() => removeMany('all')}>امسح الكل</button></header>
       {adding && <ManualBooking onDone={() => { setAdding(false); load(); }} />}
       <div className="filters">
         <select value={f.status} onChange={set('status')}><option value="">كل الحالات</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
@@ -56,6 +77,7 @@ export default function Bookings() {
                     {b.status === 'pending' && <PendingActions b={b} reload={load} />}
                     {b.status !== 'pending' && b.status !== 'rejected' && !b.fixed_id && <button className="btn ghost sm" onClick={() => markDeposit(b, !b.deposit_paid, load)}>{b.deposit_paid ? 'شيل علامة الدفع' : 'علّم إنه دفع'}</button>}
                     {['cancelled', 'expired'].includes(b.status) && new Date(b.end_at) > new Date() && <button className="btn lamp sm" onClick={() => restore(b)}>رجّع الحجز</button>}
+                    {!b.fixed_id && <button className="btn ghost sm" onClick={() => remove(b)}>احذف</button>}
                   </td>
                 </tr>
               ))}
