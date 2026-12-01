@@ -301,7 +301,7 @@ export async function cancelBooking(user, id) {
 
 export async function deleteBooking(id) {
   const rows = await rowsOf(id);
-  if (rows[0].fixed_id) {
+  if (rows[0].fixed_id && ACTIVE.includes(rows[0].status)) {
     throw httpError('Fixed bookings are managed from the fixed schedule page', 400);
   }
   await Booking.destroy({ where: { id: rows.map((r) => r.id) } });

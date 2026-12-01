@@ -77,7 +77,7 @@ export default function Bookings() {
                     {b.status === 'pending' && <PendingActions b={b} reload={load} />}
                     {b.status !== 'pending' && b.status !== 'rejected' && !b.fixed_id && <button className="btn ghost sm" onClick={() => markDeposit(b, !b.deposit_paid, load)}>{b.deposit_paid ? 'شيل علامة الدفع' : 'علّم إنه دفع'}</button>}
                     {['cancelled', 'expired'].includes(b.status) && new Date(b.end_at) > new Date() && <button className="btn lamp sm" onClick={() => restore(b)}>رجّع الحجز</button>}
-                    {!b.fixed_id && <button className="btn ghost sm" onClick={() => remove(b)}>احذف</button>}
+                    {(!b.fixed_id || ['cancelled', 'expired', 'rejected'].includes(b.status)) && <button className="btn ghost sm" onClick={() => remove(b)}>احذف</button>}
                   </td>
                 </tr>
               ))}
