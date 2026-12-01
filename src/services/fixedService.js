@@ -7,15 +7,12 @@ import { fieldsForFormat } from './fieldService.js';
 import { getPrice11 } from './settingService.js';
 import { ZONE, ACTIVE, httpError, checkField, splitPrices, toMinutes, openMinutes, atMinutes } from './bookingRules.js';
 
-// المواعيد الثابتة بتتحجز لقدّام المدة دي (لازم تبقى أكبر من أقصى مدة حجز للاعب)
 export const FIXED_DAYS_AHEAD = 56;
 
-// مواعيد الميعاد الثابت الجاية (من دلوقتي لحد FIXED_DAYS_AHEAD)
 function occurrences(fixed) {
   const now = DateTime.now().setZone(ZONE);
-  const minutes = toMinutes(fixed.start_time); // ممكن تبقى 24:30 (بعد نص الليل)
+  const minutes = toMinutes(fixed.start_time);
   const list = [];
-  // بنبدأ من امبارح عشان سهرة امبارح لو لسه مبدأتش
   for (let i = -1; i <= FIXED_DAYS_AHEAD; i++) {
     const day = now.startOf('day').plus({ days: i });
     if (day.weekday % 7 !== fixed.day_of_week) continue;

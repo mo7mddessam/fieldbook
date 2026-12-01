@@ -59,6 +59,18 @@ const STEPS = [
     sql: 'CREATE EXTENSION IF NOT EXISTS btree_gist',
   },
   {
+    label: 'settings.max_pending_per_player',
+    sql: 'ALTER TABLE settings ADD COLUMN IF NOT EXISTS max_pending_per_player INTEGER NOT NULL DEFAULT 0',
+  },
+  {
+    label: 'settings.expired_ban_threshold',
+    sql: 'ALTER TABLE settings ADD COLUMN IF NOT EXISTS expired_ban_threshold INTEGER NOT NULL DEFAULT 0',
+  },
+  {
+    label: 'settings.deposit_refund_policy',
+    sql: 'ALTER TABLE settings ADD COLUMN IF NOT EXISTS deposit_refund_policy TEXT',
+  },
+  {
     label: 'منع تداخل الحجوزات',
     sql: `DO $$ BEGIN
             ALTER TABLE bookings ADD CONSTRAINT no_overlapping_bookings
