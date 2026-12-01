@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, photoUrl } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Spinner, toast } from '../components/ui.jsx';
 import Pitch from '../components/Pitch.jsx';
@@ -98,7 +98,7 @@ export default function Book() {
         <h1>الحجز اتبعت</h1>
         <p>حجزك <b>{FORMATS[done.format].name}</b> يوم {fmtDay(date)} من {fmtTimeISO(done.start_at)} لـ {fmtTimeISO(done.end_at)} مثبّت لك دلوقتي، مستني تأكيد الإدارة.</p>
         <div className="sum"><span>الإجمالي</span><b>{money(done.total_price)}</b></div>
-        <Deposit booking={done} deposit={center?.deposit} name={user?.name} />
+        <Deposit booking={done} deposit={center?.deposit} policy={center?.refund_policy} name={user?.name} />
         {!user?.telegram_linked && <p className="muted">اربط تليجرام من صفحة حسابي عشان يوصلك التأكيد.</p>}
         <div className="hero-cta"><Link to="/me" className="btn lamp lg">حجوزاتي</Link><button className="btn ghost lg" onClick={() => { setDone(null); setStart(null); }}>حجز تاني</button></div>
       </section>
@@ -113,6 +113,7 @@ export default function Book() {
         <div className="book-main">
           <div className="panel">
             <h3>الملعب</h3>
+            {center?.photos?.[format] && <img className="pick-shot" src={photoUrl(format, center.photos[format])} alt={`ملعب ${FORMATS[format].name}`} />}
             <Pitch value={format} onSelect={(f) => setParam('format', f)} captions={captions} compact />
             <div className="seg">
               {['5', '7', '11'].map((f) => <button key={f} className={format === f ? 'on' : ''} onClick={() => setParam('format', f)}>{FORMATS[f].name}</button>)}
@@ -168,6 +169,7 @@ export default function Book() {
               <button type="button" className={`chip ${pay === false ? 'on' : ''}`} aria-pressed={pay === false} onClick={() => setPay(false)}>من غير عربون</button>
             </div>
           )}
+          {validStart && dep && center.refund_policy && <p className="muted small policy">سياسة العربون: {center.refund_policy}</p>}
           <button className="btn lamp lg block" disabled={!validStart || busy || (user && mustChoose)} onClick={submit}>{busy ? 'ثواني...' : !user ? 'سجّل دخول وكمّل' : validStart && mustChoose ? 'اختار: بعربون ولا من غير' : 'ابعت الحجز'}</button>
           <p className="muted small">الحجز بيتثبّت لك {center?.hold_minutes || 15} دقيقة لحد ما {dep && (mustPay || pay) ? 'تحوّل العربون و' : ''}الإدارة تأكده.</p>
         </aside>

@@ -1,4 +1,5 @@
-const BASE = import.meta.env.VITE_API_URL || '/api';
+export const BASE = import.meta.env.VITE_API_URL || '/api';
+export const photoUrl = (type, version) => `${BASE}/photos/${type}/image?v=${version}`;
 const KEY = 'dababa_token';
 
 export const getToken = () => localStorage.getItem(KEY);
@@ -31,6 +32,17 @@ const EXACT = {
   'Current password is required': 'اكتب الباسورد الحالي',
   'Current password is wrong': 'الباسورد الحالي غلط',
   'Forbidden': 'مش مسموحلك بالعملية دي',
+  'You already have a pending booking': 'عندك حجز مستني التأكيد. استنى تأكيده أو الغيه من حجوزاتي الأول',
+  'Too many expired bookings, try again later': 'حجوزات كتير انتهت من غير تأكيد، جرّب بعد 24 ساعة أو كلّم الإدارة',
+  'Too many failed logins, try again in 15 minutes': 'محاولات غلط كتير، جرّب تاني بعد ربع ساعة',
+  'Booking time already ended': 'الميعاد ده خلص، اختار وقت تاني',
+  'Image is not valid': 'الصورة مش صالحة، ارفع JPG أو PNG',
+  'Image is too large': 'الصورة كبيرة أوي',
+  'Telegram activation failed': 'تفعيل تليجرام فشل، اتأكد من توكن البوت في Vercel',
+  'Refund policy is longer than 250 characters': 'سياسة الاسترجاع أطول من 250 حرف',
+  'Limit must be a whole number': 'الحد لازم يكون رقم صحيح',
+  'Limit must be 0 or more': 'الحد لازم يكون 0 أو أكتر',
+  'Limit is too large': 'الحد كبير أوي',
   'Fixed bookings have no deposit': 'الميعاد الثابت ملوش عربون',
   'Deposit value is required': 'اكتب قيمة العربون',
   'Deposit percent must be 100 or less': 'النسبة لازم تكون 100 أو أقل',

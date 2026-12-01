@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
+import RulesCard from './RulesCard.jsx';
+import TelegramAdmin from './TelegramAdmin.jsx';
+import PhotosCard from './PhotosCard.jsx';
 import { Field, Spinner, toast } from '../components/ui.jsx';
 import { DAYS, FORMATS, fmtDateISO, fmtTimeISO, fromMin, t12, toMin } from '../utils.js';
 
@@ -111,6 +114,10 @@ export default function Settings() {
         </div>
         <div className="acts"><button className="btn lamp" onClick={saveDeposit}>حفظ العربون</button></div>
       </section>
+
+      <RulesCard />
+      <PhotosCard photos={center.photos} reload={async () => { const c = await api('/fields/center'); setCenter(c); }} />
+      <TelegramAdmin />
 
       <section className="card">
         <h3>الإغلاقات (صيانة أو مناسبة)</h3>

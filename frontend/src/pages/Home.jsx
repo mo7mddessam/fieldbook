@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, photoUrl } from '../api.js';
 import { DAYS, FORMATS, money, t12 } from '../utils.js';
 import Pitch from '../components/Pitch.jsx';
 
@@ -19,11 +19,13 @@ export default function Home() {
   const price = (f) => (f === '11' ? center?.price_11_per_hour : center?.fields.find((x) => x.type === f)?.price_per_hour);
   const captions = center ? { 5: `${money(price('5'))} / ساعة`, 7: `${money(price('7'))} / ساعة` } : {};
 
+  const photos = ['5', '7', '11'].filter((f) => center?.photos?.[f]);
+
   return (
     <>
       <section className="hero">
         <div className="hero-copy">
-          <h1>Golden<br />Club</h1>
+          <h1><Link to="/book" title="احجز ملعب">Golden<br />Club</Link></h1>
           <p>لمّ الشلة.. وسيب الملعب علينا.</p>
           <div className="hero-cta">
             <Link to="/book" className="btn lamp lg">احجز ميعاد</Link>
@@ -34,6 +36,20 @@ export default function Home() {
           <Pitch onSelect={(f) => nav(`/book?format=${f}`)} captions={captions} />
         </div>
       </section>
+
+      {photos.length > 0 && (
+        <section className="wrap">
+          <h2>ملاعبنا</h2>
+          <div className="shots">
+            {photos.map((f) => (
+              <Link to={`/book?format=${f}`} className="shot" key={f}>
+                <img src={photoUrl(f, center.photos[f])} alt={`ملعب ${FORMATS[f].name}`} loading="lazy" />
+                <span><b>{FORMATS[f].name}</b><small>{money(price(f))} في الساعة</small></span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="wrap" id="prices">
         <h2>الأسعار</h2>

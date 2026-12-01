@@ -22,7 +22,7 @@ export default function Layout() {
   return (
     <div className="site">
       <header className="topbar">
-        <Link to="/" className="brand"><Mark /><span>Golden Club</span></Link>
+        <Link to="/book" className="brand" title="احجز ملعب"><Mark /><span>Golden Club</span></Link>
         <nav className="topnav">
           <NavLink to="/" end>الرئيسية</NavLink>
           <NavLink to="/book">احجز ملعب</NavLink>
