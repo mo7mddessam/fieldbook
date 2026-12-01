@@ -5,6 +5,7 @@ import FieldClosure from './Fieldsclose.js';
 import Booking from './Booking.js';
 import Setting from './Setting.js';
 import FixedBooking from './FixedBooking.js';
+import FieldPhoto from './FieldPhoto.js';
 
 User.hasMany(Fields, { foreignKey: 'owner_id' });
 Fields.belongsTo(User, { foreignKey: 'owner_id' });
@@ -20,4 +21,4 @@ Booking.belongsTo(Fields, { foreignKey: 'field_id' });
 
 User.hasMany(Booking, { foreignKey: 'user_id' });
 Booking.belongsTo(User, { foreignKey: 'user_id' });
-export { User, Fields, FieldSchedule, FieldClosure, Booking, Setting, FixedBooking };
+export { User, Fields, FieldSchedule, FieldClosure, Booking, Setting, FixedBooking, FieldPhoto };

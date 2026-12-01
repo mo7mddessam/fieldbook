@@ -3,7 +3,7 @@ import { Op } from 'sequelize';
 import { DateTime } from 'luxon';
 import sequelize from '../config/db.js';
 import { Fields, Booking, User } from '../models/index.js';
-import { getHoldMinutes, getPrice11, getDeposit, depositFor } from './settingService.js';
+import { getHoldMinutes, getPrice11, getDeposit, depositFor, getRules } from './settingService.js';
 import { fieldsForFormat } from './fieldService.js';
 import { notifyAdmins, sendToUser } from './notifier.js';
 import { syncFixedBookings } from './fixedService.js';
@@ -49,6 +49,7 @@ async function present(rows) {
       id: Math.min(...list.map((r) => r.id)),
       group_id: first.group_id,
       fixed_id: first.fixed_id,
+      manual: first.is_manual,
       format: list.length > 1 ? '11' : typeOf[first.field_id] || null,
       player_name: first.player_name,
       player_phone: first.player_phone,
@@ -81,36 +82,26 @@ function toTime(value) {
   return value instanceof Date ? DateTime.fromJSDate(value, { zone: ZONE }) : DateTime.fromISO(String(value), { zone: ZONE });
 }
 
-export async function createBooking(authUser, data) {
-  await refreshBookings();
-
-  // التوكن فيه id و role بس، فبنجيب الاسم والموبايل من الداتابيز
-  const player = await User.findByPk(authUser.id);
-  if (!player) throw httpError('User not found', 401);
-
+// التأكد من الوقت وحساب سعر كل ملعب
+async function prepare(data) {
   const fields = await fieldsForFormat(String(data.format));
-
   const start = toTime(data.start_at);
   const end = toTime(data.end_at);
   if (!start.isValid || !end.isValid || start >= end) throw httpError('Invalid time', 400);
-  if (start < DateTime.now()) throw httpError('Cannot book in the past', 400);
-  if (start > DateTime.now().plus({ days: MAX_DAYS_AHEAD })) throw httpError('Cannot book more than 30 days ahead', 400);
+  return { fields, start, end };
+}
 
+async function priceOf({ fields, start, end }) {
   for (const field of fields) await checkField(field, start, end);
+  return splitPrices(fields, end.diff(start, 'hours').hours, await getPrice11());
+}
 
-  const hours = end.diff(start, 'hours').hours;
-  const prices = splitPrices(fields, hours, await getPrice11());
-  const expiresAt = DateTime.now().plus({ minutes: await getHoldMinutes() }).toJSDate();
+// بيسجّل صف لكل ملعب في نفس الترانزاكشن، ويمنع الحجز المزدوج
+async function insertBooking({ fields, start, end }, prices, values, before) {
   const groupId = fields.length > 1 ? randomUUID() : null;
-
-  // العربون: إجباري = على كل حجز، اختياري = لو اللاعب اختار. المبلغ بيتثبّت على الحجز وقت عمله
-  const deposit = await getDeposit();
-  const amount = depositFor(deposit, prices.reduce((s, p) => s + p, 0));
-  const depositDue = amount && (deposit.required || data.with_deposit) ? amount : null;
-
-  let rows;
   try {
-    rows = await sequelize.transaction(async (t) => {
+    return await sequelize.transaction(async (t) => {
+      if (before) await before(t);
       // حماية إضافية من الحجز المزدوج (الأساس هو قيد الداتابيز no_overlapping_bookings)
       const clash = await Booking.findOne({
         where: {
@@ -128,17 +119,12 @@ export async function createBooking(authUser, data) {
         created.push(
           await Booking.create(
             {
+              ...values,
               field_id: field.id,
-              user_id: player.id,
-              player_name: player.name,
-              player_phone: player.phone,
               start_at: start.toJSDate(),
               end_at: end.toJSDate(),
               total_price: prices[i],
-              status: 'pending',
-              expires_at: expiresAt,
               group_id: groupId,
-              deposit_due: depositDue,
             },
             { transaction: t }
           )
@@ -150,15 +136,91 @@ export async function createBooking(authUser, data) {
     if (err.original?.code === '23P01') throw httpError('This time slot is already booked', 409);
     throw err;
   }
+}
+
+// حد الحجوزات لكل لاعب (حجز الـ 11 بيتحسب واحد). قفل صف اللاعب بيمنع طلبين في نفس اللحظة
+async function checkLimits(playerId, rules, t) {
+  await User.findByPk(playerId, { transaction: t, lock: t.LOCK.UPDATE });
+  const count = async (where) => {
+    const rows = await Booking.findAll({
+      attributes: ['id', 'group_id'],
+      where: { user_id: playerId, fixed_id: null, is_manual: false, ...where },
+      transaction: t,
+    });
+    return new Set(rows.map((r) => r.group_id || r.id)).size;
+  };
+  if (rules.max_expired) {
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    if ((await count({ status: 'expired', expires_at: { [Op.gt]: since } })) >= rules.max_expired) {
+      throw httpError('Too many expired bookings, try again later', 429);
+    }
+  }
+  if (rules.max_pending && (await count({ status: 'pending' })) >= rules.max_pending) {
+    throw httpError('You already have a pending booking', 429);
+  }
+}
+
+export async function createBooking(authUser, data) {
+  await refreshBookings();
+
+  // التوكن فيه id و role بس، فبنجيب الاسم والموبايل من الداتابيز
+  const player = await User.findByPk(authUser.id);
+  if (!player) throw httpError('User not found', 401);
+
+  const slot = await prepare(data);
+  if (slot.start < DateTime.now()) throw httpError('Cannot book in the past', 400);
+  if (slot.start > DateTime.now().plus({ days: MAX_DAYS_AHEAD })) throw httpError('Cannot book more than 30 days ahead', 400);
+
+  const prices = await priceOf(slot);
+  const expiresAt = DateTime.now().plus({ minutes: await getHoldMinutes() }).toJSDate();
+
+  // العربون: إجباري = على كل حجز، اختياري = لو اللاعب اختار. المبلغ بيتثبّت على الحجز وقت عمله
+  const deposit = await getDeposit();
+  const amount = depositFor(deposit, prices.reduce((s, p) => s + p, 0));
+  const depositDue = amount && (deposit.required || data.with_deposit) ? amount : null;
+
+  const rules = await getRules();
+  const rows = await insertBooking(
+    slot,
+    prices,
+    {
+      user_id: player.id,
+      player_name: player.name,
+      player_phone: player.phone,
+      status: 'pending',
+      expires_at: expiresAt,
+      deposit_due: depositDue,
+    },
+    player.role === 'admin' ? null : (t) => checkLimits(player.id, rules, t)
+  );
 
   const [booking] = await present(rows);
-  notifyAdmins(
+  await notifyAdmins(
     `🔔 حجز جديد مستني تأكيدك #${booking.id}\n${player.name} - ${player.phone}\n${FORMAT_NAME[booking.format]}\n${when(rows[0])}\nالإجمالي: ${booking.total_price} ج\n${booking.deposit_amount ? `العربون المطلوب: ${booking.deposit_amount} ج` : 'من غير عربون'}`
   ).catch(() => {});
   return booking;
 }
 
+// الأدمن يحجز لعميل (تليفون أو حاضر في الملعب): بيتسجل مؤكد على طول
+export async function createManualBooking(admin, data) {
+  await refreshBookings();
+  const slot = await prepare(data);
+  if (slot.end <= DateTime.now()) throw httpError('Booking time already ended', 400);
+
+  const rows = await insertBooking(slot, await priceOf(slot), {
+    user_id: admin.id,
+    player_name: data.player_name,
+    player_phone: data.player_phone,
+    status: 'confirmed',
+    is_manual: true,
+    deposit_paid: Boolean(data.deposit_paid),
+  });
+  return (await present(rows))[0];
+}
+
 async function notifyPlayer(rows, text) {
+  // الحجز اليدوي والثابت متسجلين باسم الأدمن، فمفيش لاعب نبعتله
+  if (rows[0].is_manual || rows[0].fixed_id) return;
   const player = await User.findByPk(rows[0].user_id);
   await sendToUser(player, text);
 }
@@ -169,7 +231,7 @@ export async function confirmBooking(id) {
   if (rows[0].status !== 'pending') throw httpError(`Cannot confirm a ${rows[0].status} booking`, 400);
 
   await setStatus(rows, 'confirmed');
-  notifyPlayer(rows, `✅ تم تأكيد حجزك #${id}\n${when(rows[0])}\nGolden Club في انتظارك.`).catch(() => {});
+  await notifyPlayer(rows, `✅ تم تأكيد حجزك #${id}\n${when(rows[0])}\nGolden Club في انتظارك.`).catch(() => {});
   return (await present(rows))[0];
 }
 
@@ -179,7 +241,7 @@ export async function rejectBooking(id) {
   if (rows[0].status !== 'pending') throw httpError(`Cannot reject a ${rows[0].status} booking`, 400);
 
   await setStatus(rows, 'rejected');
-  notifyPlayer(rows, `❌ للأسف تم رفض حجزك #${id}\n${when(rows[0])}\nتقدر تحجز ميعاد تاني.`).catch(() => {});
+  await notifyPlayer(rows, `❌ للأسف تم رفض حجزك #${id}\n${when(rows[0])}\nتقدر تحجز ميعاد تاني.`).catch(() => {});
   return (await present(rows))[0];
 }
 
@@ -218,7 +280,7 @@ export async function restoreBooking(id) {
   }
   rows.forEach((r) => { r.status = 'confirmed'; r.expires_at = null; });
 
-  notifyPlayer(rows, `✅ تم ترجيع حجزك #${id} وهو مؤكد\n${when(rows[0])}\nGolden Club في انتظارك.`).catch(() => {});
+  await notifyPlayer(rows, `✅ تم ترجيع حجزك #${id} وهو مؤكد\n${when(rows[0])}\nGolden Club في انتظارك.`).catch(() => {});
   return (await present(rows))[0];
 }
 
@@ -233,7 +295,7 @@ export async function setDepositPaid(id, paid) {
   await Booking.update(changes, { where: { id: rows.map((r) => r.id) } });
   rows.forEach((r) => Object.assign(r, changes));
 
-  if (confirmNow) notifyPlayer(rows, `✅ العربون وصل واتأكد حجزك #${id}\n${when(rows[0])}\nGolden Club في انتظارك.`).catch(() => {});
+  if (confirmNow) await notifyPlayer(rows, `✅ العربون وصل واتأكد حجزك #${id}\n${when(rows[0])}\nGolden Club في انتظارك.`).catch(() => {});
   return (await present(rows))[0];
 }
 
@@ -247,7 +309,7 @@ export async function cancelBooking(user, id) {
   const wasConfirmed = rows[0].status === 'confirmed';
   await setStatus(rows, 'cancelled');
   if (wasConfirmed) {
-    notifyAdmins(`⚠️ لاعب ألغى حجز مؤكد #${id}\n${rows[0].player_name} - ${rows[0].player_phone}\n${when(rows[0])}`).catch(() => {});
+    await notifyAdmins(`⚠️ لاعب ألغى حجز مؤكد #${id}\n${rows[0].player_name} - ${rows[0].player_phone}\n${when(rows[0])}`).catch(() => {});
   }
   return (await present(rows))[0];
 }
@@ -257,7 +319,12 @@ export async function listMyBookings(user) {
   const me = await User.findByPk(user.id);
   // الحجوزات العادية بتاعتي + المواعيد الثابتة المسجلة على رقمي
   const rows = await Booking.findAll({
-    where: { [Op.or]: [{ user_id: user.id, fixed_id: null }, { player_phone: me?.phone ?? '', fixed_id: { [Op.ne]: null } }] },
+    where: {
+      [Op.or]: [
+        { user_id: user.id, fixed_id: null, is_manual: false },
+        { player_phone: me?.phone ?? '', [Op.or]: [{ fixed_id: { [Op.ne]: null } }, { is_manual: true }] },
+      ],
+    },
     order: [['start_at', 'DESC'], ['id', 'ASC']],
   });
   return present(rows);

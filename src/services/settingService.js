@@ -12,6 +12,10 @@ const DEFAULTS = {
   vodafone_cash: '',
   instapay: '',
   owner_whatsapp: '',
+  // قواعد الحجز (0 = من غير حد)
+  max_pending: '1',
+  max_expired: '3',
+  refund_policy: '',
 };
 
 export async function getSetting(key) {
@@ -64,4 +68,19 @@ export function depositFor(deposit, total) {
   const raw = deposit.type === 'fixed' ? deposit.value : Math.ceil((total * deposit.value) / 100);
   const amount = Math.min(raw, total);
   return amount > 0 ? amount : null;
+}
+
+export async function getRules() {
+  return {
+    max_pending: Number(await getSetting('max_pending')),
+    max_expired: Number(await getSetting('max_expired')),
+    refund_policy: await getSetting('refund_policy'),
+  };
+}
+
+export async function setRules(data) {
+  await sequelize.transaction(async (t) => {
+    for (const [key, value] of Object.entries(data)) await Setting.upsert({ key, value: String(value) }, { transaction: t });
+  });
+  return getRules();
 }

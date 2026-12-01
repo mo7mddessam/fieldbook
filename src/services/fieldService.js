@@ -1,5 +1,5 @@
-import { Fields } from '../models/index.js';
-import { getHoldMinutes, getPrice11, getDeposit } from './settingService.js';
+import { Fields, FieldPhoto } from '../models/index.js';
+import { getHoldMinutes, getPrice11, getDeposit, getSetting } from './settingService.js';
 
 function httpError(message, status) {
   const err = new Error(message);
@@ -48,6 +48,12 @@ export async function fieldsForFormat(format) {
   return fields;
 }
 
+// رقم نسخة لكل صورة مرفوعة: { '5': 1700000000000 }
+async function photoVersions() {
+  const rows = await FieldPhoto.findAll({ attributes: ['type', 'updatedAt'] });
+  return Object.fromEntries(rows.map((r) => [r.type, r.updatedAt.getTime()]));
+}
+
 // بيانات المركز للصفحة العامة: الملعبين والأسعار (بما فيها سعر الـ 11)
 export async function getCenter() {
   const fields = await Fields.findAll({
@@ -63,5 +69,7 @@ export async function getCenter() {
     price_11_is_custom: custom !== null,
     hold_minutes: await getHoldMinutes(),
     deposit: await getDeposit(),
+    refund_policy: await getSetting('refund_policy'),
+    photos: await photoVersions(),
   };
 }

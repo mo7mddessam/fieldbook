@@ -30,6 +30,12 @@ export async function deposit(req, res, next) {
   } catch (err) { next(err); }
 }
 
+export async function createManual(req, res, next) {
+  try {
+    res.status(201).json(await bookingService.createManualBooking(req.user, req.body));
+  } catch (err) { next(err); }
+}
+
 export async function cancel(req, res, next) {
   try {
     res.json(await bookingService.cancelBooking(req.user, req.params.id));

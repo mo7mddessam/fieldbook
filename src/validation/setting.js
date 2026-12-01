@@ -26,3 +26,11 @@ export const depositBody = z
     if (!d.vodafone_cash && !d.instapay) fail('Add a Vodafone Cash or InstaPay number');
     if (!d.whatsapp) fail('Owner WhatsApp number is required');
   });
+
+const limit = num((n) => n.int('Limit must be a whole number').min(0, 'Limit must be 0 or more').max(50, 'Limit is too large'));
+
+export const rulesBody = z.object({
+  max_pending: limit,
+  max_expired: limit,
+  refund_policy: z.string().trim().max(250, 'Refund policy is longer than 250 characters'),
+});

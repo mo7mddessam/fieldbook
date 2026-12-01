@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import sequelize from '../config/db.js';
 import { User } from '../models/index.js';
 import { sendToUser, getBotUsername } from './notifier.js';
 
@@ -21,13 +22,36 @@ export async function registerUser({ name, phone, password }) {
   return { id: user.id, name: user.name, phone: user.phone, role: user.role };
 }
 
+// بعد 5 محاولات غلط الحساب بيتقفل ربع ساعة
+const MAX_LOGINS = 5;
+const LOCK_MINUTES = 15;
+const locked = () => httpError(429, 'Too many failed logins, try again in 15 minutes');
+
 export async function loginUser({ phone, password }) {
+  const wrong = () => httpError(401, 'Invalid phone or password');
 
   const user = await User.findOne({ where: { phone } });
+  if (!user) throw wrong();
 
-  if (!user || !(await bcrypt.compare(password, user.password_hash))) {
-    throw httpError(401, 'Invalid phone or password');
+  if (user.locked_until) {
+    if (user.locked_until > new Date()) throw locked();
+    await user.update({ failed_logins: 0, locked_until: null });
   }
+
+  // بنعدّ المحاولة قبل ما نقارن، عشان الطلبات اللي جاية مع بعض متعديش الحد
+  const [[row]] = await sequelize.query(
+    'UPDATE users SET failed_logins = failed_logins + 1 WHERE id = :id RETURNING failed_logins',
+    { replacements: { id: user.id } }
+  );
+  const ok = row.failed_logins <= MAX_LOGINS && (await bcrypt.compare(password, user.password_hash));
+
+  if (!ok) {
+    if (row.failed_logins < MAX_LOGINS) throw wrong();
+    await User.update({ locked_until: new Date(Date.now() + LOCK_MINUTES * 60 * 1000) }, { where: { id: user.id, locked_until: null } });
+    throw locked();
+  }
+
+  await User.update({ failed_logins: 0, locked_until: null }, { where: { id: user.id } });
   const token = jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '1d' });
   return { token, user: { id: user.id, name: user.name, phone: user.phone, role: user.role } };
 }
@@ -95,6 +119,8 @@ export async function resetPassword({ phone, code, new_password }) {
   user.reset_code_hash = null;
   user.reset_code_expires = null;
   user.reset_attempts = 0;
+  user.failed_logins = 0;
+  user.locked_until = null;
   await user.save();
 }
 
