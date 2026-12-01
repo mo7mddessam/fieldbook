@@ -18,5 +18,6 @@ router.patch('/:id/deposit', authMiddleware, authorizeAdmin, validate({ params: 
 router.get('/stats', authMiddleware, authorizeAdmin, stats);
 router.get('/me', authMiddleware, listMine);
 router.get('/', authMiddleware, authorizeAdmin, listAll);
-
+router.delete('/:id', authMiddleware, authorizeAdmin, validate({ params: idParams }), remove);
+router.delete('/', authMiddleware, authorizeAdmin, removeMany);
 export default router;
