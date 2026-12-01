@@ -29,7 +29,7 @@ export default function Bookings() {
   const remove = async (b) => {
     if (!window.confirm(`تحذف حجز ${b.player_name} يوم ${fmtDateISO(b.start_at)} نهائياً؟ مفيش رجوع.`)) return;
     try {
-      await api(`/bookings/${b.id}`, { method: 'DELETE' });
+      await api(`/bookings/${b.id}`, 'DELETE');
       toast('اتحذف');
       load();
     } catch (err) { toast(err.message, 'err'); }
@@ -41,7 +41,7 @@ export default function Bookings() {
       : 'هتمسح كل الحجوزات الملغية والمنتهية والمرفوضة نهائياً. متأكد؟';
     if (!window.confirm(text)) return;
     try {
-      const { deleted } = await api(`/bookings?scope=${scope}`, { method: 'DELETE' });
+      const { deleted } = await api(`/bookings?scope=${scope}`, 'DELETE');
       toast(`اتمسح ${deleted} حجز`);
       load();
     } catch (err) { toast(err.message, 'err'); }
