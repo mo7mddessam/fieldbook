@@ -3,7 +3,6 @@ import sequelize from '../config/db.js';
 
 const User = sequelize.define('User', {
   telegram_chat_id: { type: DataTypes.STRING, allowNull: true },
-  // حماية تسجيل الدخول: عدد المحاولات الغلط ومقفول لحد إمتى
   failed_logins: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
   locked_until: { type: DataTypes.DATE, allowNull: true },
   reset_code_hash: { type: DataTypes.STRING, allowNull: true },

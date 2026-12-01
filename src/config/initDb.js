@@ -1,49 +1,101 @@
 import sequelize from './db.js';
-import '../models/index.js'; // لازم يتحمّل قبل sync عشان العلاقات تتعرّف
+import '../models/index.js';
 
-// خطوات آمنة تتنفّذ كل مرة (IF NOT EXISTS) — نفس محتوى migrations.sql
 const STEPS = [
-  ['bookings.group_id', 'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS group_id UUID'],
-  ['bookings.fixed_id', 'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS fixed_id INTEGER'],
-  ['bookings.deposit_due', 'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS deposit_due INTEGER'],
-  ['bookings.deposit_paid', 'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS deposit_paid BOOLEAN NOT NULL DEFAULT FALSE'],
-  ['bookings.is_manual', 'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS is_manual BOOLEAN NOT NULL DEFAULT FALSE'],
-  ['users.failed_logins', 'ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_logins INTEGER NOT NULL DEFAULT 0'],
-  ['users.locked_until', 'ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ'],
-  ['users.reset_code_hash', 'ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_code_hash VARCHAR(255)'],
-  ['users.reset_code_expires', 'ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_code_expires TIMESTAMPTZ'],
-  ['users.reset_attempts', 'ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_attempts INTEGER NOT NULL DEFAULT 0'],
-  ['users.telegram_link_token', 'ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram_link_token VARCHAR(64)'],
-  ['users.telegram_link_expires', 'ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram_link_expires TIMESTAMPTZ'],
-  ['users.telegram_chat_id', 'ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram_chat_id VARCHAR(255)'],
-  ['extension btree_gist', 'CREATE EXTENSION IF NOT EXISTS btree_gist'],
-  [
-    'منع تداخل الحجوزات',
-    `DO $$ BEGIN
-       ALTER TABLE bookings ADD CONSTRAINT no_overlapping_bookings
-       EXCLUDE USING gist (field_id WITH =, tstzrange(start_at, end_at) WITH &&)
-       WHERE (status IN ('pending', 'confirmed'));
-     EXCEPTION WHEN duplicate_object THEN NULL; END $$`,
-  ],
+  {
+    label: 'bookings.group_id',
+    sql: 'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS group_id UUID',
+  },
+  {
+    label: 'bookings.fixed_id',
+    sql: 'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS fixed_id INTEGER',
+  },
+  {
+    label: 'bookings.deposit_due',
+    sql: 'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS deposit_due INTEGER',
+  },
+  {
+    label: 'bookings.deposit_paid',
+    sql: 'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS deposit_paid BOOLEAN NOT NULL DEFAULT FALSE',
+  },
+  {
+    label: 'bookings.is_manual',
+    sql: 'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS is_manual BOOLEAN NOT NULL DEFAULT FALSE',
+  },
+  {
+    label: 'users.failed_logins',
+    sql: 'ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_logins INTEGER NOT NULL DEFAULT 0',
+  },
+  {
+    label: 'users.locked_until',
+    sql: 'ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ',
+  },
+  {
+    label: 'users.reset_code_hash',
+    sql: 'ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_code_hash VARCHAR(255)',
+  },
+  {
+    label: 'users.reset_code_expires',
+    sql: 'ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_code_expires TIMESTAMPTZ',
+  },
+  {
+    label: 'users.reset_attempts',
+    sql: 'ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_attempts INTEGER NOT NULL DEFAULT 0',
+  },
+  {
+    label: 'users.telegram_link_token',
+    sql: 'ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram_link_token VARCHAR(64)',
+  },
+  {
+    label: 'users.telegram_link_expires',
+    sql: 'ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram_link_expires TIMESTAMPTZ',
+  },
+  {
+    label: 'users.telegram_chat_id',
+    sql: 'ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram_chat_id VARCHAR(255)',
+  },
+  {
+    label: 'extension btree_gist',
+    sql: 'CREATE EXTENSION IF NOT EXISTS btree_gist',
+  },
+  {
+    label: 'منع تداخل الحجوزات',
+    sql: `DO $$ BEGIN
+            ALTER TABLE bookings ADD CONSTRAINT no_overlapping_bookings
+            EXCLUDE USING gist (field_id WITH =, tstzrange(start_at, end_at) WITH &&)
+            WHERE (status IN ('pending', 'confirmed'));
+          EXCEPTION WHEN duplicate_object THEN NULL; END $$`,
+  },
 ];
 
-export async function initDb() {
+async function connectToDatabase() {
   try {
     await sequelize.authenticate();
   } catch (err) {
-    const where = `${process.env.DB_HOST || 'localhost'}:${process.env.DB_PORT || 5432}/${process.env.DB_NAME}`;
-    throw new Error(`مش قادر أتصل بالداتابيز (${where}) بمستخدم "${process.env.DB_USER}": ${err.message}\nاتأكد إن PostgreSQL شغال وإن الداتابيز موجودة وبيانات .env صح.`);
+    const host = process.env.DB_HOST || 'localhost';
+    const port = process.env.DB_PORT || 5432;
+    const name = process.env.DB_NAME;
+    const user = process.env.DB_USER;
+
+    throw new Error(
+      `مش قادر أتصل بالداتابيز (${host}:${port}/${name}) بمستخدم "${user}": ${err.message}\n` +
+      'اتأكد إن PostgreSQL شغال وإن الداتابيز موجودة وبيانات .env صح.'
+    );
   }
+}
 
-  // بيعمل الجداول الناقصة بس، ومبيعدّلش على الموجود
-  await sequelize.sync();
-
-  // الأعمدة الجديدة + منع تداخل الحجوزات (لو واحدة فشلت بنكمل ونحذّر)
-  for (const [label, sql] of STEPS) {
+async function runSteps() {
+  for (const step of STEPS) {
     try {
-      await sequelize.query(sql);
+      await sequelize.query(step.sql);
     } catch (err) {
-      console.warn(`⚠️  خطوة الداتابيز "${label}" فشلت: ${err.message}`);
+      console.warn(`⚠️  خطوة الداتابيز "${step.label}" فشلت: ${err.message}`);
     }
   }
+}
+
+export async function initDb() {
+  await connectToDatabase();
+  await sequelize.sync();
+  await runSteps();
 }

@@ -17,7 +17,6 @@ async function telegram(method, body) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-    // الاستقبال المستمر بيستنى طويل، أما الإرسال فمينفعش يعطّل الرد
     signal: AbortSignal.timeout(method === 'getUpdates' ? 40000 : 8000),
   });
   return res.json();
@@ -52,12 +51,10 @@ export async function notifyAdmins(text) {
   for (const admin of admins) await sendToUser(admin, text);
 }
 
-// ===== استقبال /start TOKEN (التوكن بييجي من رابط الربط في الموقع) =====
 let offset = 0;
 
 async function pollOnce() {
   const data = await telegram('getUpdates', { offset, timeout: 25 });
-  // لو الرد فيه خطأ (توكن غلط / نسخة تانية بتستقبل نفس البوت) لازم نرمي خطأ، وإلا اللوب بيلف بدون توقف
   if (!data.ok) throw new TelegramError(data);
   for (const update of data.result || []) {
     offset = update.update_id + 1;
@@ -65,7 +62,6 @@ async function pollOnce() {
   }
 }
 
-// رسالة واحدة من تليجرام (من الـ polling على جهازك أو من الـ webhook على Vercel)
 export async function handleUpdate(update) {
   const msg = update?.message;
   if (!msg?.text?.startsWith('/start')) return;
@@ -89,9 +85,7 @@ export async function handleUpdate(update) {
   await telegram('sendMessage', { chat_id: msg.chat.id, text: `تم ربط حسابك يا ${user.name} ✅\nهتوصلك إشعارات الحجز هنا.` });
 }
 
-// السر اللي تليجرام بيبعته مع كل رسالة، متولّد من JWT_SECRET فمش محتاج متغير جديد
 export const webhookSecret = () => crypto.createHmac('sha256', process.env.JWT_SECRET).update('telegram-webhook').digest('hex');
-
 export async function setWebhook(url) {
   if (!TOKEN()) return { ok: false, description: 'no token' };
   return telegram('setWebhook', { url, secret_token: webhookSecret(), allowed_updates: ['message'] });
@@ -112,7 +106,6 @@ export function startTelegramPolling() {
       } catch (err) {
         if (err.code === 401) return console.error('Telegram: التوكن غلط، تم إيقاف استقبال الرسائل. صحّح TELEGRAM_BOT_TOKEN في .env');
         console.error('Polling error:', err.message);
-        // 409 = نسخة تانية من السيرفر (أو webhook) شغالة على نفس البوت
         await new Promise((r) => setTimeout(r, err.code === 409 ? 15000 : 5000));
       }
     }

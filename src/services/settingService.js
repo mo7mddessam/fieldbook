@@ -1,18 +1,15 @@
 import sequelize from '../config/db.js';
 import { Setting } from '../models/index.js';
 
-// price_11_per_hour فاضي = سعر الـ 11 هو مجموع سعر الخماسي والسباعي
 const DEFAULTS = {
   hold_minutes: '15',
   price_11_per_hour: '',
-  // العربون: off = مقفول، fixed = مبلغ ثابت، percent = نسبة من سعر الحجز
   deposit_type: 'off',
   deposit_value: '0',
   deposit_required: 'false',
   vodafone_cash: '',
   instapay: '',
   owner_whatsapp: '',
-  // قواعد الحجز (0 = من غير حد)
   max_pending: '1',
   max_expired: '3',
   refund_policy: '',
@@ -62,7 +59,6 @@ export async function setDeposit(data) {
   return getDeposit();
 }
 
-// مبلغ العربون لحجز معين (مبيزيدش عن سعر الحجز). null = مفيش عربون
 export function depositFor(deposit, total) {
   if (!['fixed', 'percent'].includes(deposit.type)) return null;
   const raw = deposit.type === 'fixed' ? deposit.value : Math.ceil((total * deposit.value) / 100);
