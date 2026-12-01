@@ -22,7 +22,7 @@ export default function RulesCard() {
         <Field label="حجوزات معلّقة لكل لاعب" hint="0 = من غير حد"><input type="number" min="0" max="50" value={f.max_pending} onChange={set('max_pending')} /></Field>
         <Field label="يتمنع بعد كام حجز منتهي في 24 ساعة" hint="0 = من غير منع"><input type="number" min="0" max="50" value={f.max_expired} onChange={set('max_expired')} /></Field>
       </div>
-      <Field label="سياسة استرجاع العربون" hint="بتظهر للاعب مع العربون. سيبها فاضية لو مش عايزها"><textarea rows="2" maxLength="250" value={f.refund_policy} onChange={set('refund_policy')} placeholder="مثال: العربون مبيترجعش لو لغيت قبل الميعاد بأقل من 6 ساعات" /></Field>
+      <Field label="سياسة استرجاع العربون"><textarea rows="2" maxLength="250" value={f.refund_policy} onChange={set('refund_policy')} /></Field>
       <div className="acts"><button className="btn lamp" onClick={save}>حفظ القواعد</button></div>
     </section>
   );
