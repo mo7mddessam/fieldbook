@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto';
 import { Op } from 'sequelize';
 import { DateTime } from 'luxon';
 import sequelize from '../config/db.js';
-import { Fields, Booking, User } from '../models/index.js';
+import { Fields, Booking, User, FixedBooking } from '../models/index.js';
 import { getHoldMinutes, getPrice11, getDeposit, depositFor, getRules } from './settingService.js';
 import { fieldsForFormat } from './fieldService.js';
 import { notifyAdmins, sendToUser } from './notifier.js';
@@ -308,11 +308,22 @@ export async function deleteBooking(id) {
 }
 
 export async function deleteBookings(scope) {
-  const where = { fixed_id: null };
-  if (scope === 'inactive') {
-    where.status = { [Op.in]: ['cancelled', 'expired', 'rejected'] };
-  }
-  return Booking.destroy({ where });
+  return sequelize.transaction(async (t) => {
+    if (scope === 'all') {
+      // بنوقّف المواعيد الثابتة الأول عشان أيامها الجاية متتولدش تاني
+      await FixedBooking.update({ is_active: false }, { where: { is_active: true }, transaction: t });
+      return Booking.destroy({ where: {}, transaction: t });
+    }
+    const activeFixed = (await FixedBooking.findAll({ attributes: ['id'], where: { is_active: true }, transaction: t })).map((f) => f.id);
+    return Booking.destroy({
+      where: {
+        status: { [Op.in]: ['cancelled', 'expired', 'rejected'] },
+        // أيام جاية بتاعة ميعاد ثابت شغال بنسيبها عشان متتولدش تاني مؤكدة
+        [Op.or]: [{ fixed_id: null }, { fixed_id: { [Op.notIn]: activeFixed.length ? activeFixed : [-1] } }, { start_at: { [Op.lte]: new Date() } }],
+      },
+      transaction: t,
+    });
+  });
 }
 
 export async function listMyBookings(user) {
